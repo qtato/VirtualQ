@@ -6,7 +6,7 @@ on:
       - "v*"
 jobs:
   build-ios:
-    runs-on: macos-15
+    runs-on: macos-latest
     permissions:
       contents: write
     steps:
