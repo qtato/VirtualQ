@@ -1,8 +1,8 @@
 ﻿bl_info = {
     "name": "VirtualQ Live Link (OpenTrackIO + FreeD)",
     "author": "VirtualQ",
-    "version": (1, 0, 0),
-    "blender": (5, 0, 0),
+    "version": (1, 4, 3),
+    "blender": (4, 2, 0),
     "location": "View3D > N-Panel > VirtualQ",
     "description": "Zero-cost real-time OpenTrackIO & FreeD camera tracking + lens distortion for Blender",
     "category": "Camera",
@@ -75,11 +75,21 @@ def _udp_worker(port: int):
     sock.close()
 
 
+def _ensure_camera():
+    cam_obj = bpy.context.scene.camera
+    if cam_obj is None:
+        cam_data = bpy.data.cameras.new(name="VirtualQ_Camera")
+        cam_obj = bpy.data.objects.new(name="VirtualQ_Camera", object_data=cam_data)
+        bpy.context.scene.collection.objects.link(cam_obj)
+        bpy.context.scene.camera = cam_obj
+    return cam_obj
+
+
 def _apply_timer():
     if not _STATE["running"]:
         return None
     pkt = _STATE["latest"]
-    cam_obj = bpy.context.scene.camera
+    cam_obj = _ensure_camera()
     if pkt and cam_obj:
         xf = pkt.get("transforms", [{}])[0]
         tr = xf.get("translation", {})
@@ -109,7 +119,7 @@ def _apply_timer():
 
 class OPENVP_OT_Start(bpy.types.Operator):
     bl_idname = "openvp.start"
-    bl_label = "Start OpenVP Listener"
+    bl_label = "Start VirtualQ Listener"
 
     def execute(self, context):
         if not _STATE["running"]:
@@ -124,7 +134,7 @@ class OPENVP_OT_Start(bpy.types.Operator):
 
 class OPENVP_OT_Stop(bpy.types.Operator):
     bl_idname = "openvp.stop"
-    bl_label = "Stop OpenVP Listener"
+    bl_label = "Stop"
 
     def execute(self, context):
         _STATE["running"] = False
@@ -155,6 +165,15 @@ class OPENVP_PT_Panel(bpy.types.Panel):
         row.operator("openvp.stop", icon="PAUSE")
         layout.operator("openvp.toggle_record", text=f"Record Take: {'ON' if _STATE['record'] else 'OFF'}")
         layout.label(text=f"Packets: {_STATE['packets']}")
+        pkt = _STATE["latest"]
+        if pkt:
+            xf = pkt.get("transforms", [{}])[0]
+            tr = xf.get("translation", {})
+            rot = xf.get("rotation", {})
+            lens = pkt.get("lens", {})
+            layout.label(text=f"XYZ: {tr.get('x',0):.2f}, {tr.get('y',0):.2f}, {tr.get('z',0):.2f}")
+            layout.label(text=f"PTR: {rot.get('pan',0):.1f}, {rot.get('tilt',0):.1f}, {rot.get('roll',0):.1f}")
+            layout.label(text=f"Focal: {lens.get('pinholeFocalLength',35.0):.1f} mm")
 
 
 classes = (OPENVP_OT_Start, OPENVP_OT_Stop, OPENVP_OT_ToggleRecord, OPENVP_PT_Panel)
@@ -168,9 +187,15 @@ def register():
 
 def unregister():
     _STATE["running"] = False
+    if _STATE["sock"] is not None:
+        try:
+            _STATE["sock"].close()
+        except Exception:
+            pass
     for c in reversed(classes):
         bpy.utils.unregister_class(c)
-    del bpy.types.Scene.openvp_port
+    if hasattr(bpy.types.Scene, "openvp_port"):
+        del bpy.types.Scene.openvp_port
 
 
 if __name__ == "__main__":

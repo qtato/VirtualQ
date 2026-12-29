@@ -125,6 +125,12 @@ def build() -> None:
     (integ_dir / "iPhone_Swift_App").mkdir(parents=True, exist_ok=True)
     (integ_dir / "DIY_ESP32_FIZ_Encoder").mkdir(parents=True, exist_ok=True)
     shutil.copy2(REPO_DIR / "integrations" / "blender_addon" / "openvp_live_link.py", integ_dir / "Blender_5x" / "virtualq_live_link.py")
+    ext_zip_release = integ_dir / "Blender_5x" / "virtualq_live_link_blender5x.zip"
+    ext_zip_root = WORKSPACE_DIR / "virtualq_live_link_blender5x.zip"
+    with zipfile.ZipFile(ext_zip_release, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.write(REPO_DIR / "integrations" / "blender_addon" / "blender_manifest.toml", arcname="blender_manifest.toml")
+        zf.write(REPO_DIR / "integrations" / "blender_addon" / "openvp_live_link.py", arcname="__init__.py")
+    shutil.copy2(ext_zip_release, ext_zip_root)
     shutil.copy2(REPO_DIR / "integrations" / "unreal_ue58" / "setup_openvp_ue58.py", integ_dir / "Unreal_Engine_5.8" / "setup_virtualq_ue58.py")
     shutil.copy2(REPO_DIR / "integrations" / "ios_tracker_swift" / "OpenVPTrackerApp.swift", integ_dir / "iPhone_Swift_App" / "VirtualQTrackerApp.swift")
     shutil.copy2(REPO_DIR / "integrations" / "esp32_fiz_encoder" / "openvp_fiz_encoder.ino", integ_dir / "DIY_ESP32_FIZ_Encoder" / "virtualq_fiz_encoder.ino")

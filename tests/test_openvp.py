@@ -432,7 +432,7 @@ def test_highres_charuco_and_pwa_endpoints():
 
     with TestClient(app) as client:
         h = client.get("/api/health").json()
-        assert h["version"] == "1.4.2"
+        assert h["version"] == "1.4.3"
         assert h["app"] == "VirtualQ"
         am = client.post("/api/phone-auto-match", json={"enabled": True})
         assert am.status_code == 200 and am.json()["auto_match_phone"] is True

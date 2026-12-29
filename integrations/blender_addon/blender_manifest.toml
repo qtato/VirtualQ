@@ -1,0 +1,12 @@
+schema_version = "1.0.0"
+id = "virtualq_live_link"
+version = "1.4.3"
+name = "VirtualQ Live Link"
+tagline = "Real-time 6-DoF OpenTrackIO & FreeD camera tracking for VirtualQ"
+maintainer = "VirtualQ"
+type = "add-on"
+blender_version_min = "4.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+network = "Receive live camera tracking over local UDP (port 55556)"

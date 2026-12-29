@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VirtualQ v1.4.2 — Detailed Step-by-Step Team Guide</title>
+<title>VirtualQ v1.4.3 — Detailed Step-by-Step Team Guide</title>
 <style>
   body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; line-height: 1.65; color: #1e293b; background: #f8fafc; max-width: 980px; margin: 0 auto; padding: 24px 20px; }
   .top-bar { display: flex; justify-content: space-between; align-items: center; background: #0f172a; color: #f8fafc; padding: 16px 22px; border-radius: 10px; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
@@ -29,7 +29,7 @@
 </head>
 <body>
 <div class="top-bar">
-  <h1>VirtualQ v1.4.2 — Detailed Step-by-Step Team Guide</h1>
+  <h1>VirtualQ v1.4.3 — Detailed Step-by-Step Team Guide</h1>
   <button class="btn-print" onclick="window.print()">Print / Save as PDF</button>
 </div>
 
@@ -59,7 +59,7 @@
 
 <h2 id="part0">PART 0: Exact Gear Checklist Before You Start</h2>
 <ul class="chk">
-  <li><label><input type="checkbox"> <strong>Windows 10/11 PC</strong> with VirtualQ v1.4.2 installed (no Python needed).</label></li>
+  <li><label><input type="checkbox"> <strong>Windows 10/11 PC</strong> with VirtualQ v1.4.3 installed (no Python needed).</label></li>
   <li><label><input type="checkbox"> <strong>Mirrorless Camera + Lens</strong> (charged battery + empty SD card inside).</label></li>
   <li><label><input type="checkbox"> <strong>iPhone 17 Pro</strong> (charged, rear camera &amp; LiDAR uncovered).</label></li>
   <li><label><input type="checkbox"> <strong>Metal Cold-Shoe Phone Mount</strong> (clamps iPhone tightly on top of camera).</label></li>
@@ -71,7 +71,7 @@
 
 <h2 id="part1">PART 1: First-Time PC Setup &amp; 1-Click Auto-Updates</h2>
 <ol>
-  <li>Run <strong><code>VirtualQ-Setup-v1.4.2.exe</code></strong> (it automatically pre-configures <code>qtato/VirtualQ</code> for online updates) and double-click <strong>VirtualQ</strong> on your Desktop.</li>
+  <li>Run <strong><code>VirtualQ-Setup-v1.4.3.exe</code></strong> (it automatically pre-configures <code>qtato/VirtualQ</code> for online updates) and double-click <strong>VirtualQ</strong> on your Desktop.</li>
   <li>If Windows Firewall blocks your iPhone, open <strong>1. Setup &amp; Phone</strong> and click <strong>Fix Windows Firewall</strong> (or right-click <code>Configure_Windows_Firewall.bat</code> → <strong>Run as Administrator</strong>).</li>
   <li>Whenever a new update is released, click <strong>🔄 Updates</strong> in the top bar → <strong>Check for Updates</strong> → <strong>Download &amp; Install</strong>.</li>
 </ol>
@@ -148,7 +148,7 @@
 <h2 id="part5">PART 5: Connecting Unreal Engine 5.8 or Blender 5.x (Live 3D Scene)</h2>
 <ul>
   <li><strong>Unreal Engine 5.8:</strong> Enable plugins <code>LiveLinkOpenTrackIO</code>, <code>CameraCalibration</code>, <code>LensComponent</code>. In Live Link panel → <strong>+ Source → OpenTrackIO</strong> on UDP port <strong><code>55555</code></strong> (or FreeD on <code>40000</code>). Run <code>Integrations\Unreal_Engine_5.8\setup_virtualq_ue58.py</code>.</li>
-  <li><strong>Blender 5.x:</strong> <em>Edit → Preferences → Add-ons → Install from Disk</em> → select <code>Integrations\Blender_5x\virtualq_live_link.py</code>. Press <code>N</code> in 3D View → <strong>VirtualQ</strong> tab → <strong>Start OpenVP Listener</strong> (port <strong><code>55556</code></strong>).</li>
+  <li><strong>Blender 5.x:</strong> Drag &amp; drop <code>Integrations\Blender_5x\virtualq_live_link_blender5x.zip</code> onto Blender (or <em>Edit → Preferences → Add-ons → Install from Disk</em> → select <code>virtualq_live_link_blender5x.zip</code>). Press <code>N</code> in 3D View → <strong>VirtualQ</strong> tab → <strong>Start VirtualQ Listener</strong> (port <strong><code>55556</code></strong>).</li>
 </ul>
 
 <h2 id="part6">PART 6: On-Set Shooting (<code>2. Live Stage</code> — Exact Order Every Take)</h2>
