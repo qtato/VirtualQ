@@ -63,13 +63,16 @@ class OpticalAprilTagTracker:
                 R_cam_world = R_tag_cam.T
                 t_cam_world = -R_cam_world @ tvec.reshape(3)
 
-                # Map OpenCV camera coords (X right, Y down, Z forward) -> OpenTrackIO (X right, Y forward, Z up)
+                # Tag world frame: +X right, +Y up, +Z out of tag toward camera (-forward)
+                # OpenCV cam frame: +X right, +Y down, +Z forward
+                # OpenTrackIO frame: +X right, +Y forward, +Z up
                 x_m = float(t_cam_world[0])
-                y_m = float(t_cam_world[2])
-                z_m = float(-t_cam_world[1])
+                y_m = float(-t_cam_world[2])
+                z_m = float(t_cam_world[1])
 
-                S = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]], dtype=np.float64)
-                R_ot = S @ R_cam_world @ S.T
+                S_world = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0]], dtype=np.float64)
+                S_cam = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]], dtype=np.float64)
+                R_ot = S_world @ R_cam_world @ S_cam.T
                 pan, tilt, roll = _mat_to_zxy_deg(R_ot)
 
                 pose = Pose6DoF(

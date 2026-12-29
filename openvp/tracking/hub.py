@@ -305,11 +305,15 @@ class TrackingHub:
         return pose
 
     async def _broadcast_loop(self) -> None:
+        next_t = time.monotonic()
         while self._running:
-            t0 = time.monotonic()
-            self.step_once(t0)
+            now = time.monotonic()
+            self.step_once(now)
             interval = 1.0 / max(24, self.output_config.target_hz)
-            sleep_s = max(0.001, interval - (time.monotonic() - t0))
+            next_t += interval
+            if next_t < now - 0.1:
+                next_t = now + interval
+            sleep_s = max(0.0005, next_t - time.monotonic())
             await asyncio.sleep(sleep_s)
 
     async def _ws_telemetry_loop(self) -> None:

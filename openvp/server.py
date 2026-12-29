@@ -739,7 +739,12 @@ async def ws_companion(ws: WebSocket) -> None:
                 raw = base64.b64decode(b64)
                 arr = np.frombuffer(raw, dtype=np.uint8)
                 frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-                pose = await asyncio.to_thread(optical_tracker.process_frame, frame) if frame is not None else None
+                pose = None
+                if frame is not None:
+                    fh, fw = frame.shape[:2]
+                    fx = phone_spec.focal_length_mm * fw / max(1e-3, phone_spec.sensor_width_mm)
+                    cam_K = np.array([[fx, 0.0, fw / 2.0], [0.0, fx, fh / 2.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+                    pose = await asyncio.to_thread(optical_tracker.process_frame, frame, cam_K)
                 if pose is not None:
                     hub.active_source = "iphone_vision_6dof"
                     hub.simulator_enabled = False

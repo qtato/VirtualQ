@@ -432,7 +432,7 @@ def test_highres_charuco_and_pwa_endpoints():
 
     with TestClient(app) as client:
         h = client.get("/api/health").json()
-        assert h["version"] == "1.4.3"
+        assert h["version"] == "1.4.4"
         assert h["app"] == "VirtualQ"
         am = client.post("/api/phone-auto-match", json={"enabled": True})
         assert am.status_code == 200 and am.json()["auto_match_phone"] is True
@@ -481,3 +481,23 @@ def test_find_free_port_skips_loopback_listener():
         assert chosen > busy_port
     finally:
         srv.close()
+
+
+def test_stage_zero_preserves_gravity():
+    zero = Pose6DoF(x=0.0, y=0.0, z=1.0, pan=0.0, tilt=-22.0, roll=71.0)
+    moved = Pose6DoF(x=1.0, y=0.0, z=1.0, pan=0.0, tilt=-22.0, roll=71.0)
+    out = apply_stage_zero_and_nodal_offset(moved, zero, RigOffset())
+    assert abs(out.x - 1.0) < 1e-4
+    assert abs(out.y - 0.0) < 1e-4
+    assert abs(out.z - 0.0) < 1e-4
+
+
+def test_optical_apriltag_upright_pose():
+    tracker = OpticalAprilTagTracker(tag_size_m=0.12)
+    sheet_png = generate_apriltag_sheet_png([0], tag_px=240)
+    img = cv2.imdecode(np.frombuffer(sheet_png, np.uint8), cv2.IMREAD_COLOR)
+    pose = tracker.process_frame(img)
+    assert pose is not None
+    assert abs(pose.pan) < 15.0
+    assert abs(pose.tilt) < 15.0
+    assert abs(pose.roll) < 15.0

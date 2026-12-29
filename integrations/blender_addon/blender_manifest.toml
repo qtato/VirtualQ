@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "virtualq_live_link"
-version = "1.4.3"
+version = "1.4.4"
 name = "VirtualQ Live Link"
 tagline = "Real-time 6-DoF OpenTrackIO & FreeD camera tracking for VirtualQ"
 maintainer = "VirtualQ"

@@ -86,6 +86,11 @@ def _disable_windows_quick_edit() -> None:
 def main() -> None:
     multiprocessing.freeze_support()
     _disable_windows_quick_edit()
+    if os.name == "nt":
+        try:
+            ctypes.windll.winmm.timeBeginPeriod(1)
+        except Exception:
+            pass
     parser = argparse.ArgumentParser(description="VirtualQ Desktop Launcher")
     parser.add_argument("--port", type=int, default=8865)
     parser.add_argument("--headless", action="store_true")
@@ -156,6 +161,12 @@ def main() -> None:
         https_srv.should_exit = True
         t_http.join(timeout=3.0)
         t_https.join(timeout=3.0)
+    finally:
+        if os.name == "nt":
+            try:
+                ctypes.windll.winmm.timeEndPeriod(1)
+            except Exception:
+                pass
 
 
 if __name__ == "__main__":

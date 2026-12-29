@@ -1,7 +1,7 @@
 ﻿bl_info = {
     "name": "VirtualQ Live Link (OpenTrackIO + FreeD)",
     "author": "VirtualQ",
-    "version": (1, 4, 3),
+    "version": (1, 4, 4),
     "blender": (4, 2, 0),
     "location": "View3D > N-Panel > VirtualQ",
     "description": "Zero-cost real-time OpenTrackIO & FreeD camera tracking + lens distortion for Blender",
@@ -13,7 +13,9 @@ import math
 import socket
 import struct
 import threading
+import urllib.request
 import bpy
+from mathutils import Matrix, Vector
 
 _STATE = {
     "running": False,
@@ -23,6 +25,18 @@ _STATE = {
     "packets": 0,
     "record": False,
 }
+
+
+def _pose_to_blender_matrix(
+    pan_deg: float, tilt_deg: float, roll_deg: float, roll_offset_deg: float = 0.0
+) -> Matrix:
+    R_ot = (
+        Matrix.Rotation(math.radians(pan_deg), 3, "Z")
+        @ Matrix.Rotation(math.radians(tilt_deg), 3, "X")
+        @ Matrix.Rotation(math.radians(roll_deg + roll_offset_deg), 3, "Y")
+    )
+    # Blender camera looks down -Z with +Y up; +90 deg X aligns OpenTrackIO (+Y fwd, +Z up)
+    return R_ot @ Matrix.Rotation(math.radians(90.0), 3, "X")
 
 
 def _parse_packet(data: bytes):
@@ -85,36 +99,63 @@ def _ensure_camera():
     return cam_obj
 
 
+def _capture_anchor_from_camera(scene, cam_obj):
+    if cam_obj is None:
+        return
+    scene.openvp_anchor_loc = cam_obj.location.copy()
+    fwd = cam_obj.matrix_world.to_3x3() @ Vector((0.0, 0.0, -1.0))
+    scene.openvp_anchor_yaw = math.degrees(math.atan2(-fwd.x, fwd.y))
+
+
 def _apply_timer():
     if not _STATE["running"]:
         return None
     pkt = _STATE["latest"]
+    scene = bpy.context.scene
     cam_obj = _ensure_camera()
     if pkt and cam_obj:
         xf = pkt.get("transforms", [{}])[0]
         tr = xf.get("translation", {})
         rot = xf.get("rotation", {})
-        cam_obj.location = (tr.get("x", 0.0), tr.get("y", 0.0), tr.get("z", 1.5))
-        # Blender camera looks down -Z; +90 deg X aligns OpenTrackIO Y-forward
-        cam_obj.rotation_mode = "ZXY"
-        cam_obj.rotation_euler = (
-            math.radians(90.0 + rot.get("tilt", 0.0)),
-            math.radians(rot.get("roll", 0.0)),
-            math.radians(rot.get("pan", 0.0)),
+
+        unit_scale = max(1e-6, scene.unit_settings.scale_length)
+        scale = scene.openvp_scale / unit_scale
+        raw_pos = Vector((tr.get("x", 0.0), tr.get("y", 0.0), tr.get("z", 0.0))) * scale
+
+        if scene.openvp_use_anchor:
+            R_anchor = Matrix.Rotation(math.radians(scene.openvp_anchor_yaw), 3, "Z")
+            cam_obj.location = Vector(scene.openvp_anchor_loc) + (R_anchor @ raw_pos)
+        else:
+            R_anchor = Matrix.Identity(3)
+            cam_obj.location = raw_pos
+
+        roll_off = float(scene.openvp_roll_offset)
+        R_cam = R_anchor @ _pose_to_blender_matrix(
+            rot.get("pan", 0.0), rot.get("tilt", 0.0), rot.get("roll", 0.0), roll_off
         )
+        cam_obj.rotation_mode = "XYZ"
+        prev_e = cam_obj.rotation_euler.copy()
+        cam_obj.rotation_euler = R_cam.to_euler("XYZ", prev_e)
+
         lens = pkt.get("lens", {})
-        if cam_obj.data:
+        if scene.openvp_sync_lens and cam_obj.data:
             cam_obj.data.lens = float(lens.get("pinholeFocalLength", cam_obj.data.lens))
             cam_obj.data.dof.focus_distance = float(lens.get("focusDistance", 2.5))
             cam_obj.data.dof.aperture_fstop = float(lens.get("fStop", 2.8))
+            sdim = pkt.get("static", {}).get("camera", {}).get("activeSensorPhysicalDimensions", {})
+            if sdim.get("width"):
+                cam_obj.data.sensor_fit = "HORIZONTAL"
+                cam_obj.data.sensor_width = float(sdim["width"])
+            if sdim.get("height"):
+                cam_obj.data.sensor_height = float(sdim["height"])
 
         if _STATE["record"] and bpy.context.screen.is_animation_playing:
-            f = bpy.context.scene.frame_current
+            f = scene.frame_current
             cam_obj.keyframe_insert(data_path="location", frame=f)
             cam_obj.keyframe_insert(data_path="rotation_euler", frame=f)
             if cam_obj.data:
                 cam_obj.data.keyframe_insert(data_path="lens", frame=f)
-    return 1.0 / 60.0
+    return 1.0 / 90.0
 
 
 class OPENVP_OT_Start(bpy.types.Operator):
@@ -122,13 +163,16 @@ class OPENVP_OT_Start(bpy.types.Operator):
     bl_label = "Start VirtualQ Listener"
 
     def execute(self, context):
+        scene = context.scene
+        if scene.openvp_use_anchor and tuple(scene.openvp_anchor_loc) == (0.0, 0.0, 0.0) and scene.openvp_anchor_yaw == 0.0:
+            _capture_anchor_from_camera(scene, scene.camera)
         if not _STATE["running"]:
             _STATE["running"] = True
-            port = context.scene.openvp_port
+            port = scene.openvp_port
             t = threading.Thread(target=_udp_worker, args=(port,), daemon=True)
             t.start()
             _STATE["thread"] = t
-            bpy.app.timers.register(_apply_timer, first_interval=0.02)
+            bpy.app.timers.register(_apply_timer, first_interval=0.01)
         return {"FINISHED"}
 
 
@@ -150,6 +194,44 @@ class OPENVP_OT_ToggleRecord(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class OPENVP_OT_AnchorHere(bpy.types.Operator):
+    bl_idname = "openvp.anchor_here"
+    bl_label = "Anchor Here"
+
+    def execute(self, context):
+        scene = context.scene
+        _capture_anchor_from_camera(scene, scene.camera)
+        scene.openvp_use_anchor = True
+        return {"FINISHED"}
+
+
+class OPENVP_OT_ResetOrigin(bpy.types.Operator):
+    bl_idname = "openvp.reset_origin"
+    bl_label = "World (0,0,0)"
+
+    def execute(self, context):
+        scene = context.scene
+        scene.openvp_anchor_loc = (0.0, 0.0, 0.0)
+        scene.openvp_anchor_yaw = 0.0
+        scene.openvp_use_anchor = False
+        return {"FINISHED"}
+
+
+class OPENVP_OT_ZeroPC(bpy.types.Operator):
+    bl_idname = "openvp.zero_pc"
+    bl_label = "Zero Tracker (PC)"
+
+    def execute(self, context):
+        def _do():
+            try:
+                req = urllib.request.Request("http://127.0.0.1:8865/api/zero", method="POST")
+                urllib.request.urlopen(req, timeout=1.0).close()
+            except Exception:
+                pass
+        threading.Thread(target=_do, daemon=True).start()
+        return {"FINISHED"}
+
+
 class OPENVP_PT_Panel(bpy.types.Panel):
     bl_label = "VirtualQ Live Link"
     bl_idname = "OPENVP_PT_panel"
@@ -159,11 +241,24 @@ class OPENVP_PT_Panel(bpy.types.Panel):
 
     def draw(self, context):
         layout = self.layout
-        layout.prop(context.scene, "openvp_port")
-        row = layout.row()
+        scene = context.scene
+        layout.prop(scene, "openvp_port")
+        row = layout.row(align=True)
         row.operator("openvp.start", icon="PLAY")
         row.operator("openvp.stop", icon="PAUSE")
         layout.operator("openvp.toggle_record", text=f"Record Take: {'ON' if _STATE['record'] else 'OFF'}")
+
+        box = layout.box()
+        box.label(text="Scale & Orientation", icon="ORIENTATION_GLOBAL")
+        box.prop(scene, "openvp_scale")
+        box.prop(scene, "openvp_roll_offset")
+        box.prop(scene, "openvp_sync_lens")
+        box.prop(scene, "openvp_use_anchor")
+        r2 = box.row(align=True)
+        r2.operator("openvp.anchor_here", icon="PINNED")
+        r2.operator("openvp.reset_origin", icon="WORLD")
+        box.operator("openvp.zero_pc", icon="FILE_REFRESH")
+
         layout.label(text=f"Packets: {_STATE['packets']}")
         pkt = _STATE["latest"]
         if pkt:
@@ -176,11 +271,48 @@ class OPENVP_PT_Panel(bpy.types.Panel):
             layout.label(text=f"Focal: {lens.get('pinholeFocalLength',35.0):.1f} mm")
 
 
-classes = (OPENVP_OT_Start, OPENVP_OT_Stop, OPENVP_OT_ToggleRecord, OPENVP_PT_Panel)
+classes = (
+    OPENVP_OT_Start,
+    OPENVP_OT_Stop,
+    OPENVP_OT_ToggleRecord,
+    OPENVP_OT_AnchorHere,
+    OPENVP_OT_ResetOrigin,
+    OPENVP_OT_ZeroPC,
+    OPENVP_PT_Panel,
+)
 
 
 def register():
     bpy.types.Scene.openvp_port = bpy.props.IntProperty(name="UDP Port", default=55556, min=1024, max=65535)
+    bpy.types.Scene.openvp_scale = bpy.props.FloatProperty(
+        name="World Scale",
+        default=1.0,
+        min=0.001,
+        max=1000.0,
+        description="1.0 = exact 1:1 real-world meters",
+    )
+    bpy.types.Scene.openvp_use_anchor = bpy.props.BoolProperty(
+        name="Anchor to Scene Camera", default=True
+    )
+    bpy.types.Scene.openvp_anchor_loc = bpy.props.FloatVectorProperty(
+        name="Anchor Location", size=3, default=(0.0, 0.0, 0.0)
+    )
+    bpy.types.Scene.openvp_anchor_yaw = bpy.props.FloatProperty(
+        name="Anchor Yaw (deg)", default=0.0
+    )
+    bpy.types.Scene.openvp_roll_offset = bpy.props.EnumProperty(
+        name="Phone Mount",
+        items=[
+            ("0", "Auto / Landscape Right (0°)", "Default for v1.4.4+ iOS app and Landscape Right"),
+            ("-90", "Portrait (v1.4.3 App -90°)", "Use if holding phone upright with v1.4.3 iOS app"),
+            ("180", "Landscape Left (180°)", "Phone rotated 180 deg"),
+            ("90", "Portrait Flip (+90°)", "Phone upside-down portrait"),
+        ],
+        default="0",
+    )
+    bpy.types.Scene.openvp_sync_lens = bpy.props.BoolProperty(
+        name="Sync Lens & Sensor", default=True
+    )
     for c in classes:
         bpy.utils.register_class(c)
 
@@ -194,8 +326,17 @@ def unregister():
             pass
     for c in reversed(classes):
         bpy.utils.unregister_class(c)
-    if hasattr(bpy.types.Scene, "openvp_port"):
-        del bpy.types.Scene.openvp_port
+    for prop in (
+        "openvp_port",
+        "openvp_scale",
+        "openvp_use_anchor",
+        "openvp_anchor_loc",
+        "openvp_anchor_yaw",
+        "openvp_roll_offset",
+        "openvp_sync_lens",
+    ):
+        if hasattr(bpy.types.Scene, prop):
+            delattr(bpy.types.Scene, prop)
 
 
 if __name__ == "__main__":

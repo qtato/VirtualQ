@@ -238,7 +238,7 @@ def apply_stage_zero_and_nodal_offset(
     )
     if zero_pose is not None:
         T_zero = _pose_to_mat(
-            zero_pose.x, zero_pose.y, zero_pose.z, zero_pose.pan, zero_pose.tilt, zero_pose.roll
+            zero_pose.x, zero_pose.y, zero_pose.z, zero_pose.pan, 0.0, 0.0
         )
         T_stage = np.linalg.inv(T_zero) @ T_raw
     else:

@@ -200,6 +200,7 @@ Run in Blender Scripting workspace or: blender --python {out_path.name}
 import json
 import math
 import bpy
+from mathutils import Matrix
 
 TAKE_ID = {json.dumps(take_id)}
 FPS = {int(round(meta.fps))}
@@ -213,22 +214,25 @@ scene.frame_start = 1
 scene.frame_end = max(1, len(FRAMES))
 
 cam_data = bpy.data.cameras.new(name="VirtualQ_RecordedCam")
+cam_data.sensor_fit = "HORIZONTAL"
 cam_data.sensor_width = SENSOR_W
 cam_data.sensor_height = SENSOR_H
 cam_data.dof.use_dof = True
 cam_obj = bpy.data.objects.new("VirtualQ_RecordedCam", cam_data)
 scene.collection.objects.link(cam_obj)
 scene.camera = cam_obj
-cam_obj.rotation_mode = "ZXY"
+cam_obj.rotation_mode = "XYZ"
 
 for f in FRAMES:
     fr = f["frame_idx"] + 1
     cam_obj.location = (f["x"], f["y"], f["z"])
-    cam_obj.rotation_euler = (
-        math.radians(90.0 + f["tilt"]),
-        math.radians(f["roll"]),
-        math.radians(f["pan"]),
+    r_ot = (
+        Matrix.Rotation(math.radians(f["pan"]), 3, "Z")
+        @ Matrix.Rotation(math.radians(f["tilt"]), 3, "X")
+        @ Matrix.Rotation(math.radians(f["roll"]), 3, "Y")
     )
+    r_cam = r_ot @ Matrix.Rotation(math.radians(90.0), 3, "X")
+    cam_obj.rotation_euler = r_cam.to_euler("XYZ", cam_obj.rotation_euler.copy())
     cam_data.lens = f["focal_length_mm"]
     cam_data.dof.focus_distance = f["focus_distance_m"]
     cam_data.dof.aperture_fstop = f["fstop"]

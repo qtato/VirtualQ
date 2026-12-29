@@ -2,6 +2,7 @@ import Foundation
 import ARKit
 import Network
 import simd
+import UIKit
 
 final class ARTrackingEngine: NSObject, ObservableObject, ARSessionDelegate {
     let session = ARSession()
@@ -16,6 +17,25 @@ final class ARTrackingEngine: NSObject, ObservableObject, ARSessionDelegate {
 
     private var frameCount = 0
     private var lastHzTime = Date()
+    private var orientZRad: Float = 0
+    private var orientObserver: NSObjectProtocol?
+
+    private func updateInterfaceOrientation() {
+        DispatchQueue.main.async {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            let io = scenes.first?.interfaceOrientation ?? .landscapeRight
+            switch io {
+            case .portrait:
+                self.orientZRad = Float.pi / 2.0
+            case .landscapeLeft:
+                self.orientZRad = Float.pi
+            case .portraitUpsideDown:
+                self.orientZRad = -Float.pi / 2.0
+            default:
+                self.orientZRad = 0.0
+            }
+        }
+    }
     private var currentConfig: ARWorldTrackingConfiguration {
         let cfg = ARWorldTrackingConfiguration()
         cfg.worldAlignment = .gravity
@@ -45,6 +65,15 @@ final class ARTrackingEngine: NSObject, ObservableObject, ARSessionDelegate {
         session.delegate = self
         session.run(currentConfig)
         isStreaming = true
+        updateInterfaceOrientation()
+        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+        orientObserver = NotificationCenter.default.addObserver(
+            forName: UIDevice.orientationDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.updateInterfaceOrientation()
+        }
     }
 
     func resetTracking() {
@@ -55,6 +84,10 @@ final class ARTrackingEngine: NSObject, ObservableObject, ARSessionDelegate {
         session.pause()
         connOTIO?.cancel()
         connFreeD?.cancel()
+        if let obs = orientObserver {
+            NotificationCenter.default.removeObserver(obs)
+            orientObserver = nil
+        }
         isStreaming = false
     }
 
@@ -96,7 +129,15 @@ final class ARTrackingEngine: NSObject, ObservableObject, ARSessionDelegate {
             SIMD3<Float>(t.columns.1.x, t.columns.1.y, t.columns.1.z),
             SIMD3<Float>(t.columns.2.x, t.columns.2.y, t.columns.2.z)
         ))
-        let rOT = c * rAR * c.transpose
+        let oz = orientZRad
+        let cz = cos(oz), sz = sin(oz)
+        let rOrient = simd_float3x3(columns: (
+            SIMD3<Float>(cz, sz, 0),
+            SIMD3<Float>(-sz, cz, 0),
+            SIMD3<Float>(0, 0, 1)
+        ))
+        let rARAligned = rAR * rOrient
+        let rOT = c * rARAligned * c.transpose
 
         let sx = max(-1.0, min(1.0, Double(rOT.columns.1.z)))
         let tilt = asin(sx) * 180.0 / .pi
