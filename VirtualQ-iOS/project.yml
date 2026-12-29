@@ -1,0 +1,16 @@
+name: VirtualQ
+options:
+  bundleIdPrefix: com.diqin
+targets:
+  VirtualQ:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: .
+        excludes:
+          - project.yml
+    settings:
+      INFOPLIST_FILE: Info.plist
+      PRODUCT_NAME: VirtualQ
+      CODE_SIGNING_ALLOWED: "NO"

@@ -1,0 +1,13 @@
+.venv/
+build/
+dist/
+data/
+recordings/
+logs/
+*.spec
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.env.*
+openvp.ico

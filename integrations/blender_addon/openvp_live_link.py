@@ -1,0 +1,177 @@
+﻿bl_info = {
+    "name": "VirtualQ Live Link (OpenTrackIO + FreeD)",
+    "author": "VirtualQ",
+    "version": (1, 0, 0),
+    "blender": (5, 0, 0),
+    "location": "View3D > N-Panel > VirtualQ",
+    "description": "Zero-cost real-time OpenTrackIO & FreeD camera tracking + lens distortion for Blender",
+    "category": "Camera",
+}
+
+import json
+import math
+import socket
+import struct
+import threading
+import bpy
+
+_STATE = {
+    "running": False,
+    "thread": None,
+    "sock": None,
+    "latest": None,
+    "packets": 0,
+    "record": False,
+}
+
+
+def _parse_packet(data: bytes):
+    if len(data) >= 16 and data[:4] == b"OTrk":
+        _, _, enc, _, _, seg_len, _ = struct.unpack(">4sBBHIHH", data[:16])
+        if enc == 1:
+            plen = seg_len & 0x7FFF
+            return json.loads(data[16 : 16 + plen].decode("utf-8"))
+    elif len(data) == 29 and data[0] == 0xD1:
+        def s24(b0, b1, b2, scale):
+            v = (b0 << 16) | (b1 << 8) | b2
+            if b0 & 0x80:
+                v -= 0x1000000
+            return v / scale
+        return {
+            "transforms": [{
+                "translation": {
+                    "x": s24(data[11], data[12], data[13], 64000.0),
+                    "y": s24(data[14], data[15], data[16], 64000.0),
+                    "z": s24(data[17], data[18], data[19], 64000.0),
+                },
+                "rotation": {
+                    "pan": s24(data[2], data[3], data[4], 32768.0),
+                    "tilt": s24(data[5], data[6], data[7], 32768.0),
+                    "roll": s24(data[8], data[9], data[10], 32768.0),
+                },
+            }],
+            "lens": {"pinholeFocalLength": 35.0, "focusDistance": 2.5, "fStop": 2.8},
+        }
+    return None
+
+
+def _udp_worker(port: int):
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind(("0.0.0.0", port))
+    sock.settimeout(0.2)
+    _STATE["sock"] = sock
+    while _STATE["running"]:
+        try:
+            data, _ = sock.recvfrom(8192)
+            parsed = _parse_packet(data)
+            if parsed:
+                _STATE["latest"] = parsed
+                _STATE["packets"] += 1
+        except socket.timeout:
+            continue
+        except OSError:
+            break
+    sock.close()
+
+
+def _apply_timer():
+    if not _STATE["running"]:
+        return None
+    pkt = _STATE["latest"]
+    cam_obj = bpy.context.scene.camera
+    if pkt and cam_obj:
+        xf = pkt.get("transforms", [{}])[0]
+        tr = xf.get("translation", {})
+        rot = xf.get("rotation", {})
+        cam_obj.location = (tr.get("x", 0.0), tr.get("y", 0.0), tr.get("z", 1.5))
+        # Blender camera looks down -Z; +90 deg X aligns OpenTrackIO Y-forward
+        cam_obj.rotation_mode = "ZXY"
+        cam_obj.rotation_euler = (
+            math.radians(90.0 + rot.get("tilt", 0.0)),
+            math.radians(rot.get("roll", 0.0)),
+            math.radians(rot.get("pan", 0.0)),
+        )
+        lens = pkt.get("lens", {})
+        if cam_obj.data:
+            cam_obj.data.lens = float(lens.get("pinholeFocalLength", cam_obj.data.lens))
+            cam_obj.data.dof.focus_distance = float(lens.get("focusDistance", 2.5))
+            cam_obj.data.dof.aperture_fstop = float(lens.get("fStop", 2.8))
+
+        if _STATE["record"] and bpy.context.screen.is_animation_playing:
+            f = bpy.context.scene.frame_current
+            cam_obj.keyframe_insert(data_path="location", frame=f)
+            cam_obj.keyframe_insert(data_path="rotation_euler", frame=f)
+            if cam_obj.data:
+                cam_obj.data.keyframe_insert(data_path="lens", frame=f)
+    return 1.0 / 60.0
+
+
+class OPENVP_OT_Start(bpy.types.Operator):
+    bl_idname = "openvp.start"
+    bl_label = "Start OpenVP Listener"
+
+    def execute(self, context):
+        if not _STATE["running"]:
+            _STATE["running"] = True
+            port = context.scene.openvp_port
+            t = threading.Thread(target=_udp_worker, args=(port,), daemon=True)
+            t.start()
+            _STATE["thread"] = t
+            bpy.app.timers.register(_apply_timer, first_interval=0.02)
+        return {"FINISHED"}
+
+
+class OPENVP_OT_Stop(bpy.types.Operator):
+    bl_idname = "openvp.stop"
+    bl_label = "Stop OpenVP Listener"
+
+    def execute(self, context):
+        _STATE["running"] = False
+        return {"FINISHED"}
+
+
+class OPENVP_OT_ToggleRecord(bpy.types.Operator):
+    bl_idname = "openvp.toggle_record"
+    bl_label = "Toggle Take Recording"
+
+    def execute(self, context):
+        _STATE["record"] = not _STATE["record"]
+        return {"FINISHED"}
+
+
+class OPENVP_PT_Panel(bpy.types.Panel):
+    bl_label = "VirtualQ Live Link"
+    bl_idname = "OPENVP_PT_panel"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "VirtualQ"
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(context.scene, "openvp_port")
+        row = layout.row()
+        row.operator("openvp.start", icon="PLAY")
+        row.operator("openvp.stop", icon="PAUSE")
+        layout.operator("openvp.toggle_record", text=f"Record Take: {'ON' if _STATE['record'] else 'OFF'}")
+        layout.label(text=f"Packets: {_STATE['packets']}")
+
+
+classes = (OPENVP_OT_Start, OPENVP_OT_Stop, OPENVP_OT_ToggleRecord, OPENVP_PT_Panel)
+
+
+def register():
+    bpy.types.Scene.openvp_port = bpy.props.IntProperty(name="UDP Port", default=55556, min=1024, max=65535)
+    for c in classes:
+        bpy.utils.register_class(c)
+
+
+def unregister():
+    _STATE["running"] = False
+    for c in reversed(classes):
+        bpy.utils.unregister_class(c)
+    del bpy.types.Scene.openvp_port
+
+
+if __name__ == "__main__":
+    register()

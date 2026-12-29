@@ -1,0 +1,708 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VirtualQ — Liquid Glass Virtual Production</title>
+<style>
+  :root {
+    --bg: oklch(0.11 0.015 255);
+    --glass: rgba(20, 25, 38, 0.58);
+    --glass-strong: rgba(24, 30, 46, 0.86);
+    --rim: rgba(255, 255, 255, 0.12);
+    --rim-top: rgba(255, 255, 255, 0.24);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #3b82f6;
+    --green: #10b981;
+    --red: #ef4444;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at 18% 12%, rgba(59,130,246,0.16), transparent 42%),
+                radial-gradient(circle at 85% 82%, rgba(16,185,129,0.12), transparent 45%),
+                var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    font-size: 13px;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+  }
+  .sidebar {
+    width: 215px;
+    margin: 12px 0 12px 12px;
+    padding: 16px 12px;
+    background: var(--glass);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid var(--rim);
+    border-top-color: var(--rim-top);
+    border-radius: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+  }
+  .logo { font-size: 18px; font-weight: 800; letter-spacing: 0.4px; padding: 4px 10px 12px; display: flex; align-items: center; justify-content: space-between; }
+  .ver { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(59,130,246,0.2); color: #93c5fd; border: 1px solid rgba(59,130,246,0.35); }
+  .nav-btn {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: 12px;
+    background: transparent; color: var(--muted); border: 1px solid transparent;
+    font-weight: 600; font-size: 13px; cursor: pointer; text-align: left;
+    transition: all 0.22s var(--ease);
+  }
+  .nav-btn:hover { background: rgba(255,255,255,0.06); color: var(--text); transform: translateX(2px); }
+  .nav-btn.active {
+    background: linear-gradient(135deg, rgba(59,130,246,0.28), rgba(16,185,129,0.16));
+    color: #fff; border-color: rgba(255,255,255,0.18);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+  }
+  .sidebar-footer { margin-top: auto; display: flex; flex-direction: column; gap: 6px; }
+
+  .workspace { flex: 1; display: flex; flex-direction: column; padding: 12px 14px; gap: 12px; overflow: hidden; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px; border-radius: 16px;
+    background: var(--glass); backdrop-filter: blur(20px);
+    border: 1px solid var(--rim); border-top-color: var(--rim-top);
+  }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .pill { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255,255,255,0.06); color: var(--muted); border: 1px solid var(--rim); }
+  .pill.on { background: rgba(16,185,129,0.18); color: #6ee7b7; border-color: rgba(16,185,129,0.45); }
+
+  .view { display: none; flex: 1; overflow-y: auto; gap: 14px; padding-bottom: 12px; }
+  .view.active { display: flex; flex-direction: column; }
+
+  .glass-card {
+    background: var(--glass); backdrop-filter: blur(20px) saturate(150%);
+    border: 1px solid var(--rim); border-top-color: var(--rim-top);
+    border-radius: 18px; padding: 16px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.3);
+  }
+  .glass-card h3 { font-size: 14px; font-weight: 700; margin-bottom: 10px; color: #e2e8f0; display: flex; align-items: center; justify-content: space-between; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .field label { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  input, select {
+    width: 100%; padding: 8px 10px; border-radius: 10px;
+    background: rgba(8,10,16,0.7); color: var(--text);
+    border: 1px solid var(--rim); font-size: 13px;
+  }
+  input[type="range"] { padding: 0; accent-color: var(--accent); cursor: pointer; }
+  .btn {
+    padding: 8px 14px; border-radius: 10px; border: 1px solid transparent;
+    font-weight: 700; font-size: 12px; cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: transform 0.15s var(--ease), filter 0.15s;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.green { background: var(--green); color: #022c22; }
+  .btn.red { background: var(--red); color: #fff; }
+  .btn.sec { background: rgba(255,255,255,0.08); color: var(--text); border-color: var(--rim); }
+  .btn.chip-on { background: rgba(16,185,129,0.22); color: #6ee7b7; border-color: rgba(16,185,129,0.55); }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  details { margin-top: 10px; border: 1px solid var(--rim); border-radius: 12px; padding: 10px 12px; background: rgba(8,10,16,0.35); }
+  summary { cursor: pointer; font-weight: 700; color: var(--muted); font-size: 12px; }
+  details[open] summary { margin-bottom: 10px; color: var(--text); }
+
+  .stage-box {
+    position: relative; flex: 1; min-height: 380px;
+    background: #06080d; border-radius: 18px; border: 1px solid var(--rim); overflow: hidden;
+  }
+  .stage-box canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  .stage-box canvas:active { cursor: grabbing; }
+  #keyedOverlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: none; }
+  .hud-float {
+    position: absolute; bottom: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    padding: 8px 14px; border-radius: 14px;
+    background: rgba(12, 16, 24, 0.78); backdrop-filter: blur(14px);
+    border: 1px solid var(--rim);
+  }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: rgba(6,8,13,0.75); padding: 10px; border-radius: 10px; border: 1px solid var(--rim); white-space: pre-wrap; }
+  .take-item { background: rgba(8,10,16,0.65); border: 1px solid var(--rim); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+  .prog-track { width: 100%; height: 7px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden; margin: 8px 0; }
+  .prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--green)); transition: width 0.25s var(--ease); }
+
+  .toast-stack { position: fixed; top: 18px; right: 18px; z-index: 999; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .toast {
+    padding: 10px 14px; border-radius: 12px; font-size: 12px; font-weight: 700;
+    background: var(--glass-strong); border: 1px solid var(--rim-top); color: #fff;
+    backdrop-filter: blur(20px); box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    animation: slideIn 0.25s var(--ease);
+  }
+  .toast.ok { border-color: rgba(16,185,129,0.6); color: #6ee7b7; }
+  .toast.err { border-color: rgba(239,68,68,0.6); color: #fca5a5; }
+  @keyframes slideIn { from { opacity:0; transform: translateY(-8px); } to { opacity:1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+  <div id="toastStack" class="toast-stack"></div>
+
+  <aside class="sidebar">
+    <div class="logo"><span>VirtualQ</span><span class="ver" id="app-ver">v1.3.2</span></div>
+    <button class="nav-btn active" onclick="showView('v-setup', this)">1. Setup &amp; Phone</button>
+    <button class="nav-btn" onclick="showView('v-stage', this)">2. Live Stage</button>
+    <button class="nav-btn" onclick="showView('v-cal', this)">3. Calibrate</button>
+    <button class="nav-btn" onclick="showView('v-takes', this)">4. Takes &amp; Export</button>
+    <div class="sidebar-footer">
+      <button class="btn red" id="side-rec-btn" onclick="toggleRecord()">● REC TAKE</button>
+      <button class="btn green" onclick="zeroStage()">Zero Origin</button>
+    </div>
+  </aside>
+
+  <main class="workspace">
+    <header class="topbar">
+      <div class="pills">
+        <span class="pill" id="st-src">Source: simulator</span>
+        <span class="pill" id="st-hz">0 Hz</span>
+        <span class="pill" id="st-phone">Phone: Waiting</span>
+        <span class="pill" id="st-lens">35mm</span>
+        <span class="pill on">UE 5.8 :55555 | FreeD :40000 | Blender :55556</span>
+      </div>
+      <div class="btn-row">
+        <a class="btn primary" href="/docs-guide" target="_blank">📖 Step-by-Step Guide</a>
+        <button class="btn sec" id="upd-btn" onclick="showView('v-guide', null); checkForUpdates();">🔄 Updates (v1.3.2)</button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: SETUP & PHONE -->
+    <section id="v-setup" class="view active">
+      <div class="grid2">
+        <div class="glass-card">
+          <h3>Camera &amp; Lens (Auto-Matches iPhone)</h3>
+          <div style="margin-bottom:10px;">
+            <label style="display:block;font-size:11px;color:var(--muted);margin-bottom:5px;font-weight:600;">1. Mirrorless Sensor Format</label>
+            <div class="btn-row">
+              <button class="btn sec chip-on" id="sf-ff" onclick="quickSensor(35.9, 24.0, 'sf-ff')">Full Frame (36mm)</button>
+              <button class="btn sec" id="sf-apsc" onclick="quickSensor(23.5, 15.6, 'sf-apsc')">APS-C (23.5mm)</button>
+              <button class="btn sec" id="sf-m43" onclick="quickSensor(17.3, 13.0, 'sf-m43')">Micro 4/3 (17.3mm)</button>
+            </div>
+          </div>
+
+          <div style="margin-bottom:10px;">
+            <label style="display:block;font-size:11px;color:var(--muted);margin-bottom:5px;font-weight:600;">2. Mirrorless Lens Focal Length</label>
+            <div class="btn-row" style="margin-bottom:8px;">
+              <button class="btn sec" onclick="quickFocal(16)">16mm</button>
+              <button class="btn sec" onclick="quickFocal(24)">24mm</button>
+              <button class="btn sec" onclick="quickFocal(35)">35mm</button>
+              <button class="btn sec" onclick="quickFocal(50)">50mm</button>
+              <button class="btn sec" onclick="quickFocal(85)">85mm</button>
+              <button class="btn sec" onclick="quickFocal(135)">135mm</button>
+              <input type="number" id="live-focal" value="35" step="0.5" style="width:78px;" onchange="saveLiveLens()">
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-bottom:10px;">
+            <button class="btn green" id="btn-automatch" onclick="toggleAutoMatch()">Auto-Match iPhone Camera: ON</button>
+            <button class="btn sec" onclick="document.getElementById('exif-file').click()">Auto-Detect from Photo</button>
+            <input type="file" id="exif-file" style="display:none" onchange="uploadExif(this.files[0])">
+          </div>
+          <div id="vm-info" class="mono">Loading...</div>
+
+          <details>
+            <summary>All Camera/Lens Presets &amp; Custom Sensor</summary>
+            <div class="grid2" style="margin-bottom:8px;">
+              <div class="field"><label>Camera Body</label><select id="sel-cam" onchange="selectCam(this.value)"></select></div>
+              <div class="field"><label>Lens</label><select id="sel-lens" onchange="selectLens(this.value)"></select></div>
+            </div>
+            <div class="grid3" style="margin-bottom:8px;">
+              <div class="field"><label>Sensor W (mm)</label><input type="number" id="c-sw" value="35.9" step="0.1"></div>
+              <div class="field"><label>Sensor H (mm)</label><input type="number" id="c-sh" value="24.0" step="0.1"></div>
+              <div class="field"><label>Manual iPhone Lens</label>
+                <select id="sel-phone" onchange="selectPhonePreset(this.value)">
+                  <option value="iphone17_main_24mm">1x Main (24mm eq)</option>
+                  <option value="iphone17_ultrawide_13mm">0.5x Ultra-Wide (13mm eq)</option>
+                  <option value="iphone17_tele_100mm">4x/5x Tele (100mm eq)</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn primary" onclick="saveCustomSpecs()">Save Custom Sensor</button>
+          </details>
+        </div>
+
+        <div class="glass-card" style="text-align:center;">
+          <h3>Connect iPhone 17 Pro <span id="qrConnBadge" class="pill">Waiting for iPhone scan...</span></h3>
+          <div class="grid2" style="text-align:left;margin-bottom:10px;">
+            <div class="field"><label>PC Network Adapter</label><select id="qrIpSel" onchange="updateQr()"></select></div>
+            <div class="field"><label>Connection Mode</label>
+              <select id="qrModeSel" onchange="updateQr()">
+                <option value="0" selected>HTTP (Instant — Start Here!)</option>
+                <option value="1">HTTPS (After Installing Trust Profile)</option>
+              </select>
+            </div>
+          </div>
+          <img id="qrImg" src="/api/qr/companion.png?https=0" style="width:205px;height:205px;background:#fff;padding:8px;border-radius:14px;margin:6px auto;display:block;">
+          <div id="qrText" class="mono" style="text-align:left;margin:10px 0;"></div>
+          <div class="btn-row" style="justify-content:center;">
+            <a class="btn primary" href="/api/certs/virtualq.mobileconfig">Download iOS Trust Profile (.mobileconfig)</a>
+            <button class="btn sec" onclick="fixFirewall()">Fix Windows Firewall</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: LIVE STAGE -->
+    <section id="v-stage" class="view">
+      <div class="stage-box">
+        <canvas id="stageCanvas" width="1100" height="560"></canvas>
+        <img id="keyedOverlay" alt="Live Keyed Footage">
+        <div class="hud-float">
+          <div class="btn-row">
+            <button class="btn sec" id="btn-view" onclick="toggleViewMode()">View: 3D</button>
+            <button class="btn sec" id="btn-sim" onclick="toggleSim()">Simulator: ON</button>
+            <button class="btn sec" id="pc-feel-zero" onclick="setPcTrackingFeel('zero')">⚡ Zero-Lag</button>
+            <button class="btn sec chip-on" id="pc-feel-balanced" onclick="setPcTrackingFeel('balanced')">🎯 Balanced</button>
+            <button class="btn sec" id="pc-feel-smooth" onclick="setPcTrackingFeel('smooth')">🎥 Smooth</button>
+            <span id="st-xyz" style="font-family:monospace;color:var(--muted);">X 0.00 Y 0.00 Z 1.50</span>
+          </div>
+          <div class="btn-row">
+            <a class="btn sec" href="/api/targets/charuco.png" download="VirtualQ_ChArUco.png">ChArUco PNG</a>
+            <a class="btn sec" href="/api/targets/apriltags.png" download="VirtualQ_AprilTags.png">AprilTags PNG</a>
+          </div>
+        </div>
+      </div>
+
+      <details open>
+        <summary>🎛️ Live Green Screen Key, HDMI Delay Sync &amp; Rig Offset</summary>
+        <div class="grid2">
+          <div>
+            <div class="grid2" style="margin-bottom:8px;">
+              <div class="field"><label>HDMI Capture Device</label><select id="key-dev-sel"></select></div>
+              <div class="field"><label>Key Color</label><select id="key-color" onchange="saveKeyConfig()"><option value="green">Green Screen</option><option value="blue">Blue Screen</option></select></div>
+            </div>
+            <div class="btn-row" style="margin-bottom:8px;">
+              <button class="btn green" onclick="startCompositor()">Start Live Footage</button>
+              <button class="btn sec" onclick="stopCompositor()">Stop Footage</button>
+              <button class="btn sec" id="btn-optical" onclick="toggleOptical()">AprilTag Witness: OFF</button>
+            </div>
+            <div class="grid3">
+              <div class="field"><label>Hue Range <span id="v-hue">22</span></label><input type="range" min="5" max="45" id="key-hue" value="22" oninput="document.getElementById('v-hue').textContent=this.value;saveKeyConfig()"></div>
+              <div class="field"><label>Spill <span id="v-spill">0.65</span></label><input type="range" min="0" max="1" step="0.05" id="key-spill" value="0.65" oninput="document.getElementById('v-spill').textContent=this.value;saveKeyConfig()"></div>
+              <div class="field"><label>Opacity <span id="v-opac">1.0</span></label><input type="range" min="0.1" max="1" step="0.05" id="key-opac" value="1.0" oninput="document.getElementById('v-opac').textContent=this.value;saveKeyConfig()"></div>
+            </div>
+          </div>
+          <div>
+            <div class="grid2" style="margin-bottom:8px;">
+              <div class="field"><label>HDMI Delay Sync <span id="v-delay">0 ms</span></label><input type="range" id="sync-delay" value="0" min="0" max="250" oninput="document.getElementById('v-delay').textContent=this.value+' ms';saveSync()"></div>
+              <div class="field"><label>LED Lookahead <span id="v-pred">0 ms</span></label><input type="range" id="sync-pred" value="0" min="0" max="40" oninput="document.getElementById('v-pred').textContent=this.value+' ms';saveSync()"></div>
+            </div>
+            <div class="grid3">
+              <div class="field"><label>Rig X (cm)</label><input type="number" id="rig-dx" value="0" step="0.5" onchange="saveRig()"></div>
+              <div class="field"><label>Rig Y (cm)</label><input type="number" id="rig-dy" value="0" step="0.5" onchange="saveRig()"></div>
+              <div class="field"><label>Rig Z (cm)</label><input type="number" id="rig-dz" value="10" step="0.5" onchange="saveRig()"></div>
+            </div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- VIEW 3: CALIBRATE -->
+    <section id="v-cal" class="view">
+      <div class="grid2">
+        <div class="glass-card">
+          <h3>Live ChArUco Lens Calibration <span id="cal-badge" class="pill">0 / 10 frames</span></h3>
+          <div class="grid2" style="margin-bottom:8px;">
+            <div class="field"><label>Capture Device</label><select id="cam-dev-sel"></select></div>
+            <div class="field"><label>&nbsp;</label><button class="btn sec" style="width:100%;justify-content:center;" onclick="scanCameras()">Scan Cameras</button></div>
+          </div>
+          <img id="calPreview" src="" style="width:100%;height:190px;object-fit:contain;background:#06080d;border-radius:10px;border:1px solid var(--rim);margin-bottom:6px;display:none;">
+          <div class="prog-track"><div class="prog-fill" id="cal-prog"></div></div>
+          <div class="btn-row" style="margin-bottom:8px;">
+            <button class="btn green" onclick="openCalCamera()">1. Open Camera</button>
+            <button class="btn sec" id="btn-autocal" onclick="toggleAutoCal()">2. Auto-Capture: OFF</button>
+            <button class="btn primary" onclick="captureCalFrame()">Capture</button>
+            <button class="btn sec" onclick="document.getElementById('cal-files').click()">Upload Photos</button>
+            <input type="file" id="cal-files" multiple accept="image/*" style="display:none" onchange="uploadCalFrames(this.files)">
+            <button class="btn green" onclick="solveCal()">3. Solve Distortion</button>
+            <button class="btn sec" onclick="resetCal()">Reset</button>
+          </div>
+          <div class="grid2" style="align-items:center;">
+            <div id="cal-result" class="mono">Open camera or upload 8-15 ChArUco photos, then click Solve Distortion.</div>
+            <canvas id="distCanvas" width="220" height="130" style="width:100%;background:#06080d;border-radius:10px;border:1px solid var(--rim);"></canvas>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <h3>Dual-Photo 6-DoF Rig Offset Auto-Align</h3>
+          <p style="color:var(--muted);margin-bottom:10px;">Take 1 photo of the printed ChArUco board on your mirrorless camera and 1 on your iPhone, then upload both to auto-compute the rigid 6-DoF offset.</p>
+          <div class="grid2" style="margin-bottom:10px;">
+            <div class="field"><label>Mirrorless ChArUco Photo</label><input type="file" id="rig-m-file" accept="image/*"></div>
+            <div class="field"><label>iPhone ChArUco Photo</label><input type="file" id="rig-p-file" accept="image/*"></div>
+          </div>
+          <button class="btn primary" onclick="alignPhoneCamera()">Auto-Solve 6-DoF Rig Offset</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: TAKES & EXPORT -->
+    <section id="v-takes" class="view">
+      <div class="glass-card">
+        <h3>Recorded 3D Camera Takes &amp; Exports</h3>
+        <div class="grid2" style="margin-bottom:10px;">
+          <div class="field"><label>Take Name</label><input type="text" id="take-name" placeholder="Scene01_ShotA"></div>
+          <div class="field"><label>Video Mode</label><select id="take-vid"><option value="false">Camera Track Only</option><option value="true">Track + MP4 Footage</option></select></div>
+        </div>
+        <div class="btn-row" style="margin-bottom:12px;">
+          <button class="btn red" id="tab-rec-btn" onclick="toggleRecord()">● Start Recording Take</button>
+          <button class="btn sec" onclick="loadTakes()">Refresh</button>
+          <button class="btn sec" onclick="openRecFolder()">Open Recordings Folder</button>
+        </div>
+        <div id="takes-list"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: GUIDE & UPDATES (Opened from Top Bar) -->
+    <section id="v-guide" class="view">
+      <div class="grid2">
+        <div class="glass-card">
+          <h3>Team Step-by-Step Guide</h3>
+          <p style="color:var(--muted);margin-bottom:12px;">Plain-English setup, calibration, shooting, and Blender/UE5.8/AI/CorridorKey post-production manual.</p>
+          <a class="btn primary" href="/docs-guide" target="_blank">📖 Open Full Step-by-Step Guide</a>
+        </div>
+        <div class="glass-card">
+          <h3>GitHub Online Auto-Updates</h3>
+          <div class="grid2" style="margin-bottom:8px;">
+            <div class="field"><label>GitHub Repo (owner/repo)</label><input type="text" id="upd-repo" placeholder="qtato/VirtualQ"></div>
+            <div class="field"><label>Optional Token (Private)</label><input type="password" id="upd-token" placeholder="Optional"></div>
+          </div>
+          <div class="btn-row" style="margin-bottom:8px;">
+            <button class="btn sec" onclick="saveUpdateConfig()">Save Repo</button>
+            <button class="btn primary" onclick="checkForUpdates()">Check for Updates</button>
+            <button class="btn green" id="upd-install-btn" style="display:none;" onclick="installUpdate()">Download &amp; Install</button>
+          </div>
+          <div id="upd-status" class="mono">Ready.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+<script>
+let simOn = true, view3D = true, isRec = false, compositorOn = false, currentPort = 8865, currentHttpsPort = 8866;
+let autoCalOn = false, autoMatchOn = true, opticalOn = false, orbitDrag = false, orbitYaw = 0, orbitPitch = 0, lastMx = 0, lastMy = 0;
+let latestPose = {x:0, y:-2.5, z:1.5, pan:0, tilt:0, roll:0};
+let latestCam = {sensor_width_mm: 35.9, sensor_height_mm: 24.0};
+let latestLens = {current_focal_mm: 35.0, distortion: {k1: 0.0, k2: 0.0}};
+let latestUpdateInfo = null;
+
+function showToast(msg, type = 'ok') {
+  const stack = document.getElementById('toastStack');
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  stack.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 2800);
+}
+
+function showView(id, btn) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+
+async function init() {
+  const [cams, lenses, state, ucfg] = await Promise.all([
+    fetch('/api/cameras').then(r=>r.json()),
+    fetch('/api/lenses').then(r=>r.json()),
+    fetch('/api/state').then(r=>r.json()),
+    fetch('/api/update/config').then(r=>r.json())
+  ]);
+  currentPort = state.port || 8865;
+  currentHttpsPort = state.https_port || 8866;
+  autoMatchOn = state.auto_match_phone !== false;
+  document.getElementById('btn-automatch').textContent = `Auto-Match iPhone Camera: ${autoMatchOn ? 'ON' : 'OFF'}`;
+  if (state.version) {
+    document.getElementById('app-ver').textContent = 'v' + state.version;
+    document.getElementById('upd-btn').textContent = '🔄 Updates (v' + state.version + ')';
+  }
+  const camSel = document.getElementById('sel-cam');
+  cams.forEach(c => camSel.add(new Option(`${c.make} ${c.model}`, c.id)));
+  camSel.value = state.camera.id;
+  const lensSel = document.getElementById('sel-lens');
+  lenses.forEach(l => lensSel.add(new Option(`${l.make} ${l.model}`, l.id)));
+  lensSel.value = state.lens.id;
+
+  const qrSel = document.getElementById('qrIpSel');
+  (state.lan_ips || [{label:'LAN', ip:state.lan_ip}]).forEach(i => qrSel.add(new Option(`${i.label} — ${i.ip}`, i.ip)));
+  qrSel.value = state.lan_ip;
+  updateQr();
+  updateViewportMatchUI(state.viewport_match);
+  document.getElementById('upd-repo').value = ucfg.github_repo || '';
+  drawDistortionGrid(state.lens?.distortion?.k1 || 0);
+  scanCameras(true);
+  loadTakes();
+  connectWS();
+  setupStageDrag();
+  requestAnimationFrame(drawViewport);
+  setInterval(refreshKeyedOverlay, 100);
+}
+
+function setupStageDrag() {
+  const c = document.getElementById('stageCanvas');
+  c.addEventListener('mousedown', e => { orbitDrag = true; lastMx = e.clientX; lastMy = e.clientY; });
+  window.addEventListener('mouseup', () => orbitDrag = false);
+  window.addEventListener('mousemove', e => {
+    if (!orbitDrag) return;
+    orbitYaw += (e.clientX - lastMx) * 0.35;
+    orbitPitch = Math.max(-45, Math.min(45, orbitPitch + (e.clientY - lastMy) * 0.25));
+    lastMx = e.clientX; lastMy = e.clientY;
+  });
+}
+
+async function scanCameras(silent = false) {
+  const r = await fetch('/api/camera/devices').then(r=>r.json()).catch(()=>({devices:[]}));
+  const devs = r.devices || [];
+  ['cam-dev-sel', 'key-dev-sel'].forEach(id => {
+    const sel = document.getElementById(id);
+    sel.innerHTML = '';
+    if (devs.length === 0) {
+      sel.add(new Option('Camera 0 (Default)', '0'));
+      sel.add(new Option('Camera 1', '1'));
+    } else {
+      devs.forEach(d => sel.add(new Option(`Camera ${d.index} (${d.width}x${d.height})`, String(d.index))));
+    }
+  });
+  if (!silent) showToast(`Found ${devs.length} camera(s)`);
+}
+
+function updateQr() {
+  const ip = document.getElementById('qrIpSel').value;
+  const isHttps = document.getElementById('qrModeSel').value === '1';
+  const p = isHttps ? currentHttpsPort : currentPort;
+  const scheme = isHttps ? 'https' : 'http';
+  document.getElementById('qrImg').src = `/api/qr/companion.png?ip=${encodeURIComponent(ip)}&https=${isHttps?1:0}&t=${Date.now()}`;
+  document.getElementById('qrText').textContent = `Open on iPhone: ${scheme}://${ip}:${p}/companion\nFreeD App IP: ${ip} Port: 40001`;
+}
+
+function connectWS() {
+  const ws = new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws/telemetry`);
+  ws.onmessage = (ev) => {
+    const d = JSON.parse(ev.data);
+    latestPose = d.pose; latestCam = d.camera; latestLens = d.lens;
+    simOn = d.simulator_enabled;
+    document.getElementById('btn-sim').textContent = `Simulator: ${simOn ? 'ON' : 'OFF'}`;
+    document.getElementById('st-src').textContent = `Source: ${d.active_source}`;
+    document.getElementById('st-hz').textContent = `${d.out_hz} Hz`;
+    document.getElementById('st-lens').textContent = `${d.lens.current_focal_mm}mm`;
+    document.getElementById('st-xyz').textContent = `X ${d.pose.x.toFixed(2)} Y ${d.pose.y.toFixed(2)} Z ${d.pose.z.toFixed(2)}`;
+    const sp = document.getElementById('st-phone');
+    sp.textContent = d.companion_connected ? '🟢 iPhone Connected' : 'Phone: Waiting';
+    sp.className = d.companion_connected ? 'pill on' : 'pill';
+    const badge = document.getElementById('qrConnBadge');
+    badge.textContent = d.companion_connected ? '🟢 iPhone Connected!' : 'Waiting for iPhone scan...';
+    badge.className = d.companion_connected ? 'pill on' : 'pill';
+  };
+  ws.onclose = () => setTimeout(connectWS, 1000);
+}
+
+function toggleViewMode() { view3D = !view3D; document.getElementById('btn-view').textContent = view3D ? 'View: 3D' : 'View: Top-Down'; }
+function drawViewport() {
+  const c = document.getElementById('stageCanvas'), ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  const pan = simOn ? latestPose.pan : latestPose.pan + orbitYaw;
+  const tilt = simOn ? latestPose.tilt : latestPose.tilt + orbitPitch;
+  if (!view3D) {
+    const cx = c.width/2, cy = c.height/2 + 40, sc = 75;
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    for (let i=-6;i<=6;i++){ ctx.beginPath();ctx.moveTo(cx+i*sc,20);ctx.lineTo(cx+i*sc,c.height-20);ctx.stroke(); ctx.beginPath();ctx.moveTo(40,cy+i*sc*0.6);ctx.lineTo(c.width-40,cy+i*sc*0.6);ctx.stroke(); }
+    const px = cx+latestPose.x*sc, py = cy-latestPose.y*sc*0.6, ang = (-pan-90)*Math.PI/180;
+    ctx.save(); ctx.translate(px,py); ctx.rotate(ang);
+    ctx.fillStyle='rgba(59,130,246,0.22)'; ctx.strokeStyle='#3b82f6'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(100,-50); ctx.lineTo(100,50); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#10b981'; ctx.fillRect(-10,-8,20,16); ctx.restore();
+  } else {
+    const W = c.width, H = c.height, fx = (latestLens.current_focal_mm / Math.max(1, latestCam.sensor_width_mm)) * W;
+    const k1 = latestLens.distortion ? latestLens.distortion.k1 : 0;
+    const pR = pan*Math.PI/180, tR = tilt*Math.PI/180, rR = latestPose.roll*Math.PI/180;
+    const cp=Math.cos(pR), sp=Math.sin(pR), ct=Math.cos(tR), st=Math.sin(tR), cr=Math.cos(rR), sr=Math.sin(rR);
+    function proj(wx,wy,wz) {
+      let dx=wx-latestPose.x, dy=wy-latestPose.y, dz=wz-latestPose.z;
+      let x1=cp*dx+sp*dy, y1=-sp*dx+cp*dy, z1=dz;
+      let x2=x1, y2=ct*y1+st*z1, z2=-st*y1+ct*z1;
+      let xc=cr*x2-sr*z2, yc=y2, zc=sr*x2+cr*z2;
+      if (yc<0.15) return null;
+      let nx=xc/yc, ny=-zc/yc, dist=1.0+k1*(nx*nx+ny*ny);
+      return [W/2+nx*dist*fx, H/2+ny*dist*fx];
+    }
+    ctx.strokeStyle='rgba(148,163,184,0.22)'; ctx.lineWidth=1;
+    for(let g=-6;g<=6;g++){
+      let h=[], v=[];
+      for(let s=-6;s<=6;s+=0.5){ h.push(proj(s,g,0)); v.push(proj(g,s,0)); }
+      [h,v].forEach(arr=>{ ctx.beginPath(); let st=false; arr.forEach(p=>{if(p){if(!st){ctx.moveTo(p[0],p[1]);st=true;}else ctx.lineTo(p[0],p[1]);}else st=false;}); ctx.stroke(); });
+    }
+    ctx.strokeStyle='#3b82f6'; ctx.lineWidth=2;
+    [[-1.5,2],[1.5,2],[0,3.5]].forEach(([px,py])=>{ const b=proj(px,py,0), t=proj(px,py,2); if(b&&t){ctx.beginPath();ctx.moveTo(b[0],b[1]);ctx.lineTo(t[0],t[1]);ctx.stroke();} });
+  }
+  requestAnimationFrame(drawViewport);
+}
+
+function drawDistortionGrid(k1) {
+  const c = document.getElementById('distCanvas');
+  if (!c) return;
+  const ctx = c.getContext('2d'), W = c.width, H = c.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(59,130,246,0.7)'; ctx.lineWidth = 1.2;
+  for (let gx = -3; gx <= 3; gx++) {
+    ctx.beginPath();
+    for (let gy = -3; gy <= 3; gy += 0.25) {
+      const nx = gx / 3.5, ny = gy / 3.5, d = 1 + k1 * (nx*nx + ny*ny);
+      const px = W/2 + nx * d * (W * 0.42), py = H/2 + ny * d * (H * 0.42);
+      if (gy === -3) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+  for (let gy = -3; gy <= 3; gy++) {
+    ctx.beginPath();
+    for (let gx = -3; gx <= 3; gx += 0.25) {
+      const nx = gx / 3.5, ny = gy / 3.5, d = 1 + k1 * (nx*nx + ny*ny);
+      const px = W/2 + nx * d * (W * 0.42), py = H/2 + ny * d * (H * 0.42);
+      if (gx === -3) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+}
+
+function updateCalProgress(n) {
+  document.getElementById('cal-badge').textContent = `${n} / 10 frames`;
+  document.getElementById('cal-prog').style.width = `${Math.min(100, n * 10)}%`;
+}
+
+function updateViewportMatchUI(vm) {
+  if (!vm) return;
+  const rec = (vm.recommended_phone_preset || '').replace('iphone17_', '').replace('_', ' ');
+  document.getElementById('vm-info').textContent = `Mirrorless HFOV: ${vm.mirrorless_hfov_deg}° (35mm eq: ${vm.equiv_35mm_focal}mm)\niPhone Match: ${rec} @ ${vm.phone_zoom_factor}x`;
+}
+
+async function quickSensor(sw, sh, btnId) {
+  ['sf-ff','sf-apsc','sf-m43'].forEach(id => document.getElementById(id).classList.remove('chip-on'));
+  document.getElementById(btnId).classList.add('chip-on');
+  document.getElementById('c-sw').value = sw;
+  document.getElementById('c-sh').value = sh;
+  await saveCustomSpecs();
+}
+
+async function quickFocal(mm) {
+  document.getElementById('live-focal').value = mm;
+  await saveLiveLens();
+  showToast(`Lens focal: ${mm}mm`);
+}
+
+async function toggleAutoMatch() {
+  const r = await fetch('/api/phone-auto-match',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:!autoMatchOn})}).then(r=>r.json());
+  autoMatchOn = r.auto_match_phone;
+  document.getElementById('btn-automatch').textContent = `Auto-Match iPhone Camera: ${autoMatchOn ? 'ON' : 'OFF'}`;
+  updateViewportMatchUI(r.viewport_match);
+}
+
+async function setPcTrackingFeel(mode) {
+  ['zero','balanced','smooth'].forEach(k => document.getElementById('pc-feel-'+k).classList.remove('chip-on'));
+  document.getElementById('pc-feel-'+mode).classList.add('chip-on');
+  const delay = +document.getElementById('sync-delay').value;
+  const pred = +document.getElementById('sync-pred').value;
+  const cfg = mode === 'zero'
+    ? { one_euro_enabled: false, min_cutoff: 12.0, beta: 0.8, d_cutoff: 1.0, video_delay_ms: delay, prediction_ms: pred }
+    : mode === 'smooth'
+    ? { one_euro_enabled: true, min_cutoff: 2.5, beta: 0.15, d_cutoff: 1.0, video_delay_ms: delay, prediction_ms: pred }
+    : { one_euro_enabled: true, min_cutoff: 8.0, beta: 0.45, d_cutoff: 1.0, video_delay_ms: delay, prediction_ms: pred };
+  await fetch('/api/sync-config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(cfg)});
+  showToast(`Tracking Feel: ${mode}`);
+}
+
+function refreshKeyedOverlay() { if (compositorOn) document.getElementById('keyedOverlay').src = `/api/compositor/keyed.png?t=${Date.now()}`; }
+
+async function openCalCamera() {
+  const idx = +document.getElementById('cam-dev-sel').value;
+  const r = await fetch('/api/camera/open', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({device_index:idx})});
+  if (r.ok) { const img = document.getElementById('calPreview'); img.src = '/api/calibration/preview.mjpeg'; img.style.display='block'; showToast(`Camera ${idx} opened`); }
+  else showToast('Could not open camera index ' + idx, 'err');
+}
+async function toggleAutoCal() {
+  const r = await fetch('/api/calibration/auto-capture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:!autoCalOn})}).then(r=>r.json());
+  autoCalOn = r.auto_capture;
+  document.getElementById('btn-autocal').textContent = `2. Auto-Capture: ${autoCalOn ? 'ON' : 'OFF'}`;
+  updateCalProgress(r.frame_count || 0);
+  showToast(autoCalOn ? 'Auto-Capture ON: move ChArUco board' : 'Auto-Capture OFF');
+}
+async function captureCalFrame() {
+  const r = await fetch('/api/calibration/capture', {method:'POST'});
+  const d = await r.json();
+  if (!r.ok) { showToast(d.detail || 'Capture failed', 'err'); return; }
+  updateCalProgress(d.frame_count ?? 0);
+  document.getElementById('cal-result').textContent = `Detected ${d.detected_corners} corners.\nSaved frames: ${d.frame_count}/10`;
+}
+async function uploadCalFrames(files) {
+  for (const f of files) {
+    const fd=new FormData(); fd.append('file',f);
+    const r=await fetch('/api/calibration/upload-frame',{method:'POST',body:fd}).then(r=>r.json());
+    updateCalProgress(r.frame_count || 0);
+  }
+  showToast('Uploaded calibration photos');
+}
+async function solveCal() {
+  const r = await fetch('/api/calibration/solve',{method:'POST'});
+  const d = await r.json();
+  if (!r.ok) { showToast(d.detail || 'Need 5+ valid ChArUco frames', 'err'); return; }
+  document.getElementById('cal-result').textContent = `Solved! RMS Error: ${d.rms_error_px.toFixed(2)} px\nFocal: ${d.focal_length_mm} mm\nk1=${d.distortion.k1.toFixed(4)} k2=${d.distortion.k2.toFixed(4)}`;
+  drawDistortionGrid(d.distortion.k1);
+  showToast(`Lens calibrated (RMS ${d.rms_error_px.toFixed(2)}px)`);
+}
+async function resetCal() { await fetch('/api/calibration/reset',{method:'POST'}); updateCalProgress(0); drawDistortionGrid(0); showToast('Calibration reset'); }
+
+async function alignPhoneCamera() {
+  const mf = document.getElementById('rig-m-file').files[0];
+  const pf = document.getElementById('rig-p-file').files[0];
+  if (!mf || !pf) { showToast('Select both Mirrorless and iPhone ChArUco photos', 'err'); return; }
+  const fd = new FormData(); fd.append('mirrorless_file', mf); fd.append('phone_file', pf);
+  const r = await fetch('/api/calibration/align-phone-camera', {method:'POST', body:fd});
+  const d = await r.json();
+  if (!r.ok) { showToast(d.detail || 'Rig alignment failed', 'err'); return; }
+  document.getElementById('rig-dx').value = d.rig_offset.dx_cm.toFixed(1);
+  document.getElementById('rig-dy').value = d.rig_offset.dy_cm.toFixed(1);
+  document.getElementById('rig-dz').value = d.rig_offset.dz_cm.toFixed(1);
+  showToast(`Rig offset solved: (${d.rig_offset.dx_cm.toFixed(1)}, ${d.rig_offset.dy_cm.toFixed(1)}, ${d.rig_offset.dz_cm.toFixed(1)}) cm`);
+}
+
+async function startCompositor() { const idx=+document.getElementById('key-dev-sel').value; const r=await fetch('/api/compositor/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_index:idx})}); if(r.ok){compositorOn=true;document.getElementById('keyedOverlay').style.display='block';showToast('Live footage started');} else showToast('Could not open capture device','err'); }
+async function stopCompositor() { await fetch('/api/compositor/stop',{method:'POST'}); compositorOn=false; document.getElementById('keyedOverlay').style.display='none'; }
+async function toggleOptical() {
+  const idx = +document.getElementById('key-dev-sel').value;
+  if (!opticalOn) { await fetch('/api/optical/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_index:idx})}); opticalOn=true; }
+  else { await fetch('/api/optical/stop',{method:'POST'}); opticalOn=false; }
+  document.getElementById('btn-optical').textContent = `AprilTag Witness: ${opticalOn ? 'ON' : 'OFF'}`;
+}
+async function saveKeyConfig() { await fetch('/api/compositor/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:true,key_color:document.getElementById('key-color').value,hue_center:document.getElementById('key-color').value==='green'?60:110,hue_range:+document.getElementById('key-hue').value,sat_min:55,val_min:40,spill_suppress:+document.getElementById('key-spill').value,feather_px:3,overlay_opacity:+document.getElementById('key-opac').value})}); }
+async function toggleRecord() {
+  if (!isRec) { await fetch('/api/takes/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:document.getElementById('take-name').value||'Take',fps:30,record_video:document.getElementById('take-vid').value==='true'})}); isRec=true; document.getElementById('side-rec-btn').textContent='■ STOP TAKE'; document.getElementById('tab-rec-btn').textContent='■ Stop Recording'; }
+  else { await fetch('/api/takes/stop',{method:'POST'}); isRec=false; document.getElementById('side-rec-btn').textContent='● REC TAKE'; document.getElementById('tab-rec-btn').textContent='● Start Recording Take'; loadTakes(); }
+}
+async function loadTakes() {
+  const takes = await fetch('/api/takes').then(r=>r.json());
+  document.getElementById('takes-list').innerHTML = takes.map(t=>`<div class="take-item"><strong>${t.name}</strong> (${t.frame_count} frames)<div class="btn-row" style="margin-top:6px;"><a class="btn sec" href="/api/takes/${t.take_id}/export/blender">Blender + AI</a><a class="btn sec" href="/api/takes/${t.take_id}/export/ue58">UE 5.8</a><a class="btn sec" href="/api/takes/${t.take_id}/export/ai_json">AI JSON</a><a class="btn sec" href="/api/takes/${t.take_id}/export/chan">.chan</a><button class="btn red" onclick="deleteTake('${t.take_id}')">Del</button></div></div>`).join('') || 'No takes yet.';
+}
+async function deleteTake(id) { await fetch(`/api/takes/${id}`,{method:'DELETE'}); loadTakes(); }
+async function openRecFolder() { await fetch('/api/system/open-folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:'recordings'})}); }
+async function toggleSim() { await fetch('/api/simulator',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:!simOn})}); }
+async function zeroStage() { await fetch('/api/zero',{method:'POST'}); showToast('Stage origin zeroed'); }
+async function fixFirewall() { await fetch('/api/system/fix-firewall',{method:'POST'}); showToast('Firewall helper launched'); }
+async function selectCam(id) { await fetch('/api/cameras/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}); updateViewportMatchUI(await fetch('/api/viewport-match').then(r=>r.json())); }
+async function selectLens(id) { await fetch('/api/lenses/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}); updateViewportMatchUI(await fetch('/api/viewport-match').then(r=>r.json())); }
+async function selectPhonePreset(preset_id) { const r=await fetch('/api/phone-spec',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({preset_id})}).then(r=>r.json()); autoMatchOn=false; document.getElementById('btn-automatch').textContent='Auto-Match iPhone Camera: OFF'; updateViewportMatchUI(r.viewport_match); }
+async function saveCustomSpecs() { await fetch('/api/cameras/custom',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:'custom_cam',make:'Custom',model:'Mirrorless',sensor_width_mm:+document.getElementById('c-sw').value,sensor_height_mm:+document.getElementById('c-sh').value})}); updateViewportMatchUI(await fetch('/api/viewport-match').then(r=>r.json())); showToast('Sensor saved'); }
+async function saveLiveLens() { await fetch('/api/lenses/live-values',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({focal_mm:+document.getElementById('live-focal').value})}); updateViewportMatchUI(await fetch('/api/viewport-match').then(r=>r.json())); }
+async function uploadExif(f) { if(!f)return; const fd=new FormData(); fd.append('file',f); const r=await fetch('/api/lenses/detect-exif',{method:'POST',body:fd}).then(r=>r.json()); updateViewportMatchUI(await fetch('/api/viewport-match').then(r=>r.json())); showToast(`Detected: ${r.exif.make||''} ${r.exif.model||''} | ${r.exif.focal_length_mm||''}mm`); }
+async function saveSync() { await fetch('/api/sync-config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({one_euro_enabled:true,min_cutoff:8.0,beta:0.45,d_cutoff:1.0,video_delay_ms:+document.getElementById('sync-delay').value,prediction_ms:+document.getElementById('sync-pred').value})}); }
+async function saveRig() { await fetch('/api/rig-offset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dx_cm:+document.getElementById('rig-dx').value,dy_cm:+document.getElementById('rig-dy').value,dz_cm:+document.getElementById('rig-dz').value,dpan_deg:0,dtilt_deg:0,droll_deg:0})}); }
+async function saveUpdateConfig() { await fetch('/api/update/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({github_repo:document.getElementById('upd-repo').value,github_token:document.getElementById('upd-token').value})}); checkForUpdates(); }
+async function checkForUpdates() { document.getElementById('upd-status').textContent='Checking...'; const r=await fetch('/api/update/check').then(r=>r.json()); latestUpdateInfo=r; document.getElementById('upd-status').textContent=r.message; document.getElementById('upd-install-btn').style.display=(r.update_available&&r.download_url)?'inline-flex':'none'; }
+async function installUpdate() { if(!latestUpdateInfo)return; await fetch('/api/update/install',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({download_url:latestUpdateInfo.download_url,asset_name:latestUpdateInfo.asset_name})}); }
+init();
+</script>
+</body>
+</html>

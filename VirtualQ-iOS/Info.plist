@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDisplayName</key>
+    <string>VirtualQ</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.diqin.virtualq</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.3.2</string>
+    <key>NSCameraUsageDescription</key>
+    <string>VirtualQ uses the camera for QR pairing, ARKit 6-DoF tracking, and lens framing.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>VirtualQ connects to your studio PC over local Wi-Fi or Ethernet.</string>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsArbitraryLoads</key>
+        <true/>
+    </dict>
+</dict>
+</plist>

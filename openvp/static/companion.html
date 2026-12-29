@@ -1,0 +1,519 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VirtualQ">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>VirtualQ — iPhone 17 Pro</title>
+<style>
+  :root {
+    --glass: rgba(14, 18, 28, 0.62);
+    --glass-hi: rgba(22, 28, 44, 0.90);
+    --rim: rgba(255, 255, 255, 0.16);
+    --rim-top: rgba(255, 255, 255, 0.28);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --green: #10b981;
+    --red: #ef4444;
+    --blue: #3b82f6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: #05070b; color: var(--text); font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; overflow: hidden; }
+  .vf-wrap { position: relative; width: 100%; height: 100%; background: #05070b; overflow: hidden; }
+  #phoneCam, #pcLiveImg, #hudCanvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.22s ease; }
+  #pcLiveImg { object-fit: contain; display: none; }
+  #phoneCam { display: none; }
+  .crop { position: absolute; border: 2px solid var(--green); box-shadow: 0 0 0 9999px rgba(0,0,0,0.45); pointer-events: none; transition: all 0.2s ease; }
+  .crop.matched { border: 1.5px solid rgba(16,185,129,0.75); box-shadow: none; inset: 6px !important; left: 6px !important; top: 6px !important; width: calc(100% - 12px) !important; height: calc(100% - 12px) !important; border-radius: 14px; }
+
+  .top-hud {
+    position: absolute;
+    top: max(10px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    display: flex; justify-content: space-between; align-items: center; gap: 6px; z-index: 10; pointer-events: none;
+  }
+  .pill {
+    padding: 6px 11px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: var(--glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--rim); border-top-color: var(--rim-top); color: var(--text); white-space: nowrap;
+  }
+  .pill.ok { border-color: rgba(16,185,129,0.55); color: #6ee7b7; }
+  .pill.warn { border-color: rgba(245,158,11,0.55); color: #fcd34d; }
+
+  .http-banner {
+    position: absolute;
+    top: calc(max(10px, env(safe-area-inset-top)) + 40px);
+    left: max(12px, env(safe-area-inset-left));
+    right: max(92px, calc(env(safe-area-inset-right) + 84px));
+    padding: 10px 12px; border-radius: 14px; z-index: 12;
+    background: rgba(20, 26, 42, 0.90); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(59,130,246,0.45); font-size: 11px; line-height: 1.4; display: none;
+  }
+  .http-banner .b-row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .b-link { padding: 6px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; text-decoration: none; background: var(--blue); color: #fff; border: none; }
+  .b-link.green { background: var(--green); color: #022c22; }
+
+  #pcFallback {
+    position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; background: rgba(6,8,13,0.75); z-index: 5; text-align: center; padding: 20px;
+  }
+
+  .right-rail {
+    position: absolute;
+    right: max(12px, env(safe-area-inset-right));
+    top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 9px; z-index: 10;
+  }
+  .act-btn {
+    width: 64px; height: 52px; border-radius: 16px; border: 1px solid var(--rim);
+    background: var(--glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    color: #fff; font-size: 11px; font-weight: 800; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 2px;
+  }
+  .act-btn.rec { background: rgba(239,68,68,0.88); border-color: rgba(255,255,255,0.4); height: 62px; border-radius: 999px; }
+  .act-btn.on { background: rgba(16,185,129,0.85); color: #022c22; }
+
+  .bottom-dock {
+    position: absolute;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: max(12px, env(safe-area-inset-left));
+    right: max(88px, calc(env(safe-area-inset-right) + 76px));
+    padding: 6px 8px; border-radius: 16px;
+    background: var(--glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--rim); z-index: 10;
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  }
+  .dock-modes { display: flex; gap: 5px; flex-wrap: nowrap; overflow-x: auto; }
+  .m-btn {
+    padding: 7px 10px; border-radius: 10px; font-size: 11px; font-weight: 700;
+    background: rgba(255,255,255,0.06); border: 1px solid var(--rim); color: #cbd5e1; white-space: nowrap;
+  }
+  .m-btn.active { background: rgba(59,130,246,0.55); color: #fff; border-color: rgba(147,197,253,0.7); }
+
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: -90%; height: 78%;
+    background: rgba(12, 16, 26, 0.95); backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px);
+    border-top: 1px solid var(--rim-top); border-radius: 22px 22px 0 0;
+    padding: 14px max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    z-index: 30; transition: bottom 0.28s cubic-bezier(0.22,1,0.36,1); overflow-y: auto;
+  }
+  .sheet.open { bottom: 0; }
+  .tab-bar { display: flex; gap: 6px; margin-bottom: 12px; }
+  .tab-btn { flex: 1; padding: 9px; border-radius: 11px; border: 1px solid var(--rim); background: rgba(255,255,255,0.05); color: var(--muted); font-weight: 700; font-size: 12px; }
+  .tab-btn.active { background: var(--blue); color: #fff; border-color: transparent; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  .sheet-sec { background: rgba(255,255,255,0.04); border: 1px solid var(--rim); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+  .sheet-sec h4 { font-size: 11px; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.6px; }
+  .chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .chip { padding: 7px 11px; border-radius: 999px; border: 1px solid var(--rim); background: rgba(255,255,255,0.06); color: #e2e8f0; font-size: 12px; font-weight: 700; }
+  .chip.active { background: var(--green); color: #022c22; border-color: transparent; }
+  .sheet-btn { width: 100%; padding: 11px; border-radius: 11px; border: 1px solid var(--rim); background: rgba(255,255,255,0.08); color: #fff; font-weight: 700; font-size: 13px; margin-bottom: 8px; text-align: center; display: block; text-decoration: none; }
+  .sheet-btn.green { background: var(--green); color: #022c22; border-color: transparent; }
+  .sheet-btn.blue { background: var(--blue); color: #fff; border-color: transparent; }
+  .s-input, .s-select { width: 100%; padding: 10px; border-radius: 10px; background: rgba(8,10,16,0.85); color: #fff; border: 1px solid var(--rim); font-size: 13px; margin-bottom: 8px; }
+
+  .toast {
+    position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 44px); left: 50%; transform: translateX(-50%);
+    padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: var(--glass-hi); border: 1px solid var(--rim-top); color: #fff;
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    z-index: 60; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  }
+  .toast.show { opacity: 1; }
+  #slate { display:none; position:fixed; inset:0; background:#fff; color:#000; align-items:center; justify-content:center; font-size:32px; font-weight:900; font-family:monospace; z-index:99; }
+</style>
+</head>
+<body>
+  <div id="slate">CLAP!</div>
+  <div id="toast" class="toast"></div>
+
+  <div class="vf-wrap">
+    <video id="phoneCam" autoplay playsinline muted></video>
+    <img id="pcLiveImg" alt="PC Live Feed">
+    <div id="pcFallback">
+      <div style="font-size:14px;font-weight:700;">PC Camera is not open yet</div>
+      <div style="font-size:12px;color:var(--muted);">Tap below to open Capture Device 0 on your PC</div>
+      <button class="b-link green" onclick="openPcCam()">Open PC Camera 0</button>
+    </div>
+    <canvas id="hudCanvas" width="720" height="405"></canvas>
+    <div class="crop matched" id="cropBox"></div>
+
+    <div class="top-hud">
+      <div class="pill ok" id="connPill">🟢 VirtualQ</div>
+      <div class="pill" id="lensPill">35mm | Auto</div>
+      <div class="pill" id="posePill">0° / 0°</div>
+    </div>
+
+    <div class="http-banner" id="httpBanner">
+      <strong>Unlock iPhone Camera &amp; 60Hz Gyro:</strong>
+      <div>1. Tap <b>1. Trust Profile</b> → Settings → Profile Downloaded → Install → About → Certificate Trust Settings → <b>VirtualQ ON</b>.</div>
+      <div class="b-row">
+        <a class="b-link" href="/api/certs/virtualq.mobileconfig">1. Trust Profile</a>
+        <button class="b-link green" onclick="jumpHttps()">2. Switch to HTTPS</button>
+        <button class="m-btn" onclick="document.getElementById('httpBanner').style.display='none'">Hide</button>
+      </div>
+    </div>
+
+    <div class="right-rail">
+      <button class="act-btn rec" id="recBtn" onclick="toggleRec()">● REC</button>
+      <button class="act-btn" id="trackBtn" onclick="toggleGyro()">TRACK<br>OFF</button>
+      <button class="act-btn" onclick="sendZero()">ZERO</button>
+      <button class="act-btn" onclick="flashSlate()">SLATE</button>
+    </div>
+
+    <div class="bottom-dock">
+      <div class="dock-modes">
+        <button class="m-btn active" id="m-hud" onclick="setMode('hud')">3D HUD</button>
+        <button class="m-btn" id="m-cam" onclick="setMode('cam')">CAM</button>
+        <button class="m-btn" id="m-pc" onclick="setMode('pc')">PC LIVE</button>
+        <button class="m-btn" onclick="openSheet()">⚙️ Controls</button>
+      </div>
+      <span id="hzText" style="font-size:11px;font-weight:700;color:var(--muted);padding-right:4px;">0 Hz</span>
+    </div>
+  </div>
+
+  <div class="sheet" id="ctrlSheet">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <strong style="font-size:16px;">VirtualQ Mobile Controls</strong>
+      <button class="m-btn" onclick="document.getElementById('ctrlSheet').classList.remove('open')">Done</button>
+    </div>
+
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="switchTab('tab-lens', this)">Lens &amp; Feel</button>
+      <button class="tab-btn" onclick="switchTab('tab-cal', this)">Calibrate &amp; Sync</button>
+    </div>
+
+    <div id="tab-lens" class="tab-pane active">
+      <div class="sheet-sec">
+        <h4>Mirrorless Focal Length</h4>
+        <div class="chip-row" id="focalChips">
+          <button class="chip" onclick="setMobFocal(16)">16mm</button>
+          <button class="chip" onclick="setMobFocal(24)">24mm</button>
+          <button class="chip" onclick="setMobFocal(35)">35mm</button>
+          <button class="chip" onclick="setMobFocal(50)">50mm</button>
+          <button class="chip" onclick="setMobFocal(85)">85mm</button>
+          <button class="chip" onclick="setMobFocal(135)">135mm</button>
+        </div>
+        <button class="sheet-btn green" id="autoZoomBtn" onclick="toggleAutoZoom()">Auto-Match iPhone Camera: ON</button>
+        <select class="s-select" id="mobLensSel" onchange="selectMobLens(this.value)"></select>
+        <button class="sheet-btn" onclick="document.getElementById('snapInput').click()">📷 Snap Photo for Lens EXIF</button>
+        <input type="file" id="snapInput" accept="image/*" capture="environment" style="display:none" onchange="uploadSnap(this.files[0])">
+      </div>
+
+      <div class="sheet-sec">
+        <h4>Tracking Feel</h4>
+        <div class="chip-row">
+          <button class="chip" id="feel-zero" onclick="setTrackingFeel('zero')">⚡ Zero-Lag</button>
+          <button class="chip active" id="feel-balanced" onclick="setTrackingFeel('balanced')">🎯 Balanced</button>
+          <button class="chip" id="feel-smooth" onclick="setTrackingFeel('smooth')">🎥 Smooth</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-cal" class="tab-pane">
+      <div class="sheet-sec">
+        <h4>ChArUco Lens Calibration (<span id="mobCalCount">0</span>/10)</h4>
+        <button class="sheet-btn" id="mobAutoCalBtn" onclick="toggleMobAutoCal()">Auto-Capture: OFF</button>
+        <button class="sheet-btn blue" onclick="captureCal()">Capture Frame (PC Camera)</button>
+        <button class="sheet-btn" onclick="document.getElementById('calSnapInput').click()">📱 Snap ChArUco with iPhone</button>
+        <input type="file" id="calSnapInput" accept="image/*" capture="environment" style="display:none" onchange="uploadCalSnap(this.files[0])">
+        <button class="sheet-btn green" onclick="solveCal()">Solve Lens Distortion</button>
+      </div>
+
+      <div class="sheet-sec">
+        <h4>HDMI Video Delay Sync: <span id="mobDelayVal">0</span> ms</h4>
+        <input type="range" min="0" max="200" value="0" id="mobDelaySlider" style="width:100%;" oninput="setMobDelay(this.value)">
+      </div>
+
+      <div class="sheet-sec" id="httpsSec" style="display:none;">
+        <h4>HTTPS &amp; iOS Trust Profile</h4>
+        <a class="sheet-btn" href="/api/certs/virtualq.mobileconfig">1. Download Trust Profile (.mobileconfig)</a>
+        <button class="sheet-btn green" onclick="jumpHttps()">2. Switch to Secure HTTPS</button>
+      </div>
+
+      <div class="sheet-sec">
+        <h4>Help &amp; Manual</h4>
+        <a class="sheet-btn blue" href="/docs-guide" target="_blank">📖 Open Step-by-Step Guide</a>
+      </div>
+    </div>
+  </div>
+
+<script>
+let isRec = false, gyroOn = false, latestPose = {pan:0, tilt:0, roll:0}, localPose = {pan:0, tilt:0, roll:0};
+let httpsPort = 8866, wsComp = null, panZero = null, autoCalOn = false, autoZoomEnabled = true;
+let activeStream = null, activeCamMode = 'hud', lastVm = null, currentCamPreset = '';
+
+if (location.protocol !== 'https:') {
+  document.getElementById('httpBanner').style.display = 'block';
+  document.getElementById('httpsSec').style.display = 'block';
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+
+function jumpHttps() { location.href = `https://${location.hostname}:${httpsPort}/companion`; }
+
+function connectCompanionWS() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  wsComp = new WebSocket(`${proto}://${location.host}/ws/companion`);
+  wsComp.onclose = () => { wsComp = null; setTimeout(connectCompanionWS, 1200); };
+}
+
+async function setMode(m) {
+  activeCamMode = m;
+  ['hud','cam','pc'].forEach(k => document.getElementById('m-'+k).classList.remove('active'));
+  document.getElementById('m-'+m).classList.add('active');
+  const vid = document.getElementById('phoneCam'), pcImg = document.getElementById('pcLiveImg'), fb = document.getElementById('pcFallback');
+  vid.style.display = 'none'; pcImg.style.display = 'none'; pcImg.src = ''; fb.style.display = 'none';
+
+  if (m === 'pc') {
+    const st = await fetch('/api/camera/status').then(r=>r.json()).catch(()=>({open:false}));
+    if (!st.open) { fb.style.display = 'flex'; return; }
+    pcImg.src = '/api/camera/live.mjpeg'; pcImg.style.display = 'block';
+  } else if (m === 'cam') {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast('Switch to HTTPS in Controls to unlock iPhone Camera');
+      return;
+    }
+    await startPhoneCamera(lastVm ? lastVm.recommended_phone_preset : 'iphone17_main_24mm');
+  }
+}
+
+async function startPhoneCamera(presetId) {
+  const vid = document.getElementById('phoneCam');
+  try {
+    if (activeStream) activeStream.getTracks().forEach(t => t.stop());
+    let constraints = { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false };
+    if (navigator.mediaDevices.enumerateDevices) {
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      const kw = presetId.includes('ultra') ? 'ultra' : presetId.includes('tele') ? 'tele' : 'wide';
+      const match = devs.find(d => d.label.toLowerCase().includes(kw) && !d.label.toLowerCase().includes('front'));
+      if (match && match.deviceId) constraints.video = { deviceId: { exact: match.deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } };
+    }
+    activeStream = await navigator.mediaDevices.getUserMedia(constraints);
+    currentCamPreset = presetId;
+    vid.srcObject = activeStream;
+    vid.style.display = 'block';
+    applyAutoZoom();
+  } catch (e) {
+    showToast('Camera blocked: ' + e.message);
+  }
+}
+
+async function applyAutoZoom() {
+  const vid = document.getElementById('phoneCam');
+  const cropEl = document.getElementById('cropBox');
+  if (!autoZoomEnabled || !lastVm) {
+    vid.style.transform = 'scale(1)';
+    cropEl.classList.remove('matched');
+    if (lastVm && lastVm.crop_box_norm) {
+      const cb = lastVm.crop_box_norm;
+      cropEl.style.left=(cb.x*100)+'%'; cropEl.style.top=(cb.y*100)+'%'; cropEl.style.width=(cb.w*100)+'%'; cropEl.style.height=(cb.h*100)+'%';
+    }
+    return;
+  }
+  cropEl.classList.add('matched');
+  const targetZoom = Math.max(1.0, lastVm.phone_zoom_factor || 1.0);
+  let appliedHw = 1.0;
+  if (activeStream) {
+    const track = activeStream.getVideoTracks()[0];
+    const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+    if (caps.zoom) {
+      appliedHw = Math.min(caps.zoom.max || 5.0, Math.max(caps.zoom.min || 1.0, targetZoom));
+      try { await track.applyConstraints({ advanced: [{ zoom: appliedHw }] }); } catch (_) {}
+    }
+  }
+  const cssScale = Math.min(3.0, Math.max(1.0, targetZoom / Math.max(1.0, appliedHw)));
+  vid.style.transform = `scale(${cssScale.toFixed(3)})`;
+}
+
+function toggleAutoZoom() {
+  autoZoomEnabled = !autoZoomEnabled;
+  document.getElementById('autoZoomBtn').textContent = `Auto-Match iPhone Camera: ${autoZoomEnabled ? 'ON' : 'OFF'}`;
+  applyAutoZoom();
+}
+
+async function openPcCam() {
+  const r = await fetch('/api/camera/open', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({device_index:0})});
+  if (r.ok) { showToast('PC Camera 0 opened'); setMode('pc'); }
+  else showToast('Could not open PC Camera 0');
+}
+
+function mul3(A, B) {
+  const C = [[0,0,0],[0,0,0],[0,0,0]];
+  for (let i=0;i<3;i++) for (let j=0;j<3;j++) C[i][j] = A[i][0]*B[0][j] + A[i][1]*B[1][j] + A[i][2]*B[2][j];
+  return C;
+}
+function rotX(a) { const c=Math.cos(a), s=Math.sin(a); return [[1,0,0],[0,c,-s],[0,s,c]]; }
+function rotY(a) { const c=Math.cos(a), s=Math.sin(a); return [[c,0,s],[0,1,0],[-s,0,c]]; }
+function rotZ(a) { const c=Math.cos(a), s=Math.sin(a); return [[c,-s,0],[s,c,0],[0,0,1]]; }
+
+function orientationToPanTiltRoll(alphaDeg, betaDeg, gammaDeg) {
+  const d2r = Math.PI / 180;
+  const R_dev = mul3(rotZ(alphaDeg * d2r), mul3(rotX(betaDeg * d2r), rotY(gammaDeg * d2r)));
+  const scrAng = ((window.screen && window.screen.orientation && window.screen.orientation.angle) || window.orientation || 0) * d2r;
+  const R_cam = mul3(R_dev, mul3(rotZ(-scrAng), rotX(-Math.PI / 2)));
+  const sx = Math.max(-1, Math.min(1, R_cam[2][1]));
+  return {
+    tilt: Math.asin(sx) / d2r,
+    pan: Math.atan2(-R_cam[0][1], R_cam[1][1]) / d2r,
+    roll: Math.atan2(-R_cam[2][0], R_cam[2][2]) / d2r,
+  };
+}
+
+async function toggleGyro() {
+  if (!gyroOn) {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      try {
+        const perm = await DeviceOrientationEvent.requestPermission();
+        if (perm !== 'granted') { showToast('Motion permission denied'); return; }
+      } catch (e) {
+        showToast('Switch to HTTPS to unlock iPhone Gyro');
+        return;
+      }
+    }
+    panZero = null;
+    window.addEventListener('deviceorientation', onOrientation);
+    gyroOn = true;
+    document.getElementById('trackBtn').classList.add('on');
+    document.getElementById('trackBtn').innerHTML = 'TRACK<br>ON';
+    showToast('60Hz Zero-Lag Tracking ON');
+  } else {
+    window.removeEventListener('deviceorientation', onOrientation);
+    gyroOn = false;
+    document.getElementById('trackBtn').classList.remove('on');
+    document.getElementById('trackBtn').innerHTML = 'TRACK<br>OFF';
+  }
+}
+
+let lastSend = 0;
+function onOrientation(ev) {
+  if (ev.alpha === null && ev.beta === null) return;
+  const now = performance.now();
+  if (now - lastSend < 8) return;
+  lastSend = now;
+  const raw = orientationToPanTiltRoll(ev.alpha || 0, ev.beta || 0, ev.gamma || 0);
+  if (panZero === null) panZero = raw.pan;
+  let pan = ((raw.pan - panZero + 180) % 360 + 360) % 360 - 180;
+  localPose = { pan, tilt: raw.tilt, roll: raw.roll };
+  const pose = { x: 0, y: -2.0, z: 1.5, pan, tilt: raw.tilt, roll: raw.roll, source: 'iphone_pwa' };
+  if (wsComp && wsComp.readyState === WebSocket.OPEN && wsComp.bufferedAmount < 4096) {
+    wsComp.send(JSON.stringify({ cmd: 'pose', pose }));
+  } else if (!wsComp || wsComp.readyState !== WebSocket.OPEN) {
+    fetch('/api/tracking/pose', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(pose) }).catch(()=>{});
+  }
+}
+
+async function openSheet() {
+  document.getElementById('ctrlSheet').classList.add('open');
+  const lenses = await fetch('/api/lenses').then(r=>r.json()).catch(()=>[]);
+  const sel = document.getElementById('mobLensSel');
+  if (sel.options.length === 0) lenses.forEach(l => sel.add(new Option(`${l.make} ${l.model}`, l.id)));
+}
+
+async function selectMobLens(id) { await fetch('/api/lenses/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}); pollState(); showToast('Lens updated'); }
+async function setMobFocal(mm) {
+  await fetch('/api/lenses/live-values',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({focal_mm:+mm})});
+  pollState();
+  showToast(`Focal: ${mm}mm`);
+}
+async function setTrackingFeel(mode) {
+  ['zero','balanced','smooth'].forEach(k => document.getElementById('feel-'+k).classList.remove('active'));
+  document.getElementById('feel-'+mode).classList.add('active');
+  const delay = +document.getElementById('mobDelaySlider').value;
+  const cfg = mode === 'zero'
+    ? { one_euro_enabled: false, min_cutoff: 12.0, beta: 0.8, d_cutoff: 1.0, video_delay_ms: delay, prediction_ms: 0 }
+    : mode === 'smooth'
+    ? { one_euro_enabled: true, min_cutoff: 2.5, beta: 0.15, d_cutoff: 1.0, video_delay_ms: delay, prediction_ms: 0 }
+    : { one_euro_enabled: true, min_cutoff: 8.0, beta: 0.45, d_cutoff: 1.0, video_delay_ms: delay, prediction_ms: 0 };
+  await fetch('/api/sync-config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(cfg)});
+  showToast(`Tracking Feel: ${mode}`);
+}
+async function setMobDelay(ms) {
+  document.getElementById('mobDelayVal').textContent = ms;
+  await fetch('/api/sync-config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({one_euro_enabled:true,min_cutoff:8.0,beta:0.45,d_cutoff:1.0,video_delay_ms:+ms,prediction_ms:0})});
+}
+async function toggleMobAutoCal() {
+  const r = await fetch('/api/calibration/auto-capture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:!autoCalOn})}).then(r=>r.json());
+  autoCalOn = r.auto_capture;
+  document.getElementById('mobAutoCalBtn').textContent = `Auto-Capture: ${autoCalOn ? 'ON (Move Board)' : 'OFF'}`;
+}
+
+async function pollState() {
+  try {
+    const d = await fetch('/api/state').then(r=>r.json());
+    httpsPort = d.https_port || 8866;
+    latestPose = d.pose || latestPose;
+    isRec = !!d.recording;
+    autoCalOn = !!d.calibrator_auto_capture;
+    document.getElementById('mobCalCount').textContent = d.calibrator_frames || 0;
+    document.getElementById('recBtn').textContent = isRec ? `■ ${d.recorded_frames||0}` : '● REC';
+    document.getElementById('connPill').textContent = `🟢 ${d.active_source}`;
+    document.getElementById('connPill').className = 'pill ok';
+    document.getElementById('hzText').textContent = `${d.out_hz} Hz`;
+    if (d.viewport_match) {
+      lastVm = d.viewport_match;
+      document.getElementById('lensPill').textContent = `${d.lens.current_focal_mm}mm | ${lastVm.phone_zoom_factor}x`;
+      if (activeCamMode === 'cam' && autoZoomEnabled && lastVm.recommended_phone_preset && lastVm.recommended_phone_preset !== currentCamPreset) {
+        startPhoneCamera(lastVm.recommended_phone_preset);
+      } else {
+        applyAutoZoom();
+      }
+    }
+  } catch (e) {
+    document.getElementById('connPill').textContent = '🔴 Offline';
+    document.getElementById('connPill').className = 'pill warn';
+  }
+}
+
+function drawHudLoop() {
+  const p = gyroOn ? localPose : latestPose;
+  document.getElementById('posePill').textContent = `${p.pan.toFixed(0)}° / ${p.tilt.toFixed(0)}°`;
+  const c = document.getElementById('hudCanvas'), ctx = c.getContext('2d'), W = c.width, H = c.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1;
+  [W/3, 2*W/3].forEach(x => { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); });
+  [H/3, 2*H/3].forEach(y => { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); });
+  ctx.save(); ctx.translate(W/2, H/2 + p.tilt*3); ctx.rotate(-p.roll*Math.PI/180);
+  ctx.strokeStyle = 'rgba(59,130,246,0.9)'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(-180,0); ctx.lineTo(180,0); ctx.stroke(); ctx.restore();
+  requestAnimationFrame(drawHudLoop);
+}
+
+async function sendZero() { panZero = null; await fetch('/api/zero', {method:'POST'}); showToast('Stage Zeroed!'); }
+async function toggleRec() {
+  if (!isRec) await fetch('/api/takes/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'iPhoneTake',fps:30})});
+  else await fetch('/api/takes/stop',{method:'POST'});
+  pollState();
+}
+function flashSlate() { const s=document.getElementById('slate'); s.textContent='CLAP! '+new Date().toTimeString().slice(0,8); s.style.display='flex'; setTimeout(()=>s.style.display='none',180); }
+async function captureCal() { const r=await fetch('/api/calibration/capture',{method:'POST'}); const d=await r.json(); showToast(r.ok ? `Cal frames: ${d.frame_count}` : (d.detail || 'Capture failed')); }
+async function uploadCalSnap(f) { if(!f)return; const fd=new FormData(); fd.append('file',f); const d=await fetch('/api/calibration/upload-frame',{method:'POST',body:fd}).then(r=>r.json()); showToast(`Detected ${d.detected_corners} corners (${d.frame_count} saved)`); }
+async function solveCal() { const r=await fetch('/api/calibration/solve',{method:'POST'}); const d=await r.json(); showToast(r.ok ? `Solved! RMS: ${d.rms_error_px.toFixed(2)}px` : (d.detail || 'Need 5+ frames')); }
+async function uploadSnap(f) { if(!f)return; const fd=new FormData(); fd.append('file',f); const r=await fetch('/api/lenses/detect-exif',{method:'POST',body:fd}).then(r=>r.json()); showToast(`${r.exif.make||''} ${r.exif.model||''} ${r.exif.focal_length_mm||''}mm`); }
+
+connectCompanionWS();
+setInterval(pollState, 800);
+pollState();
+requestAnimationFrame(drawHudLoop);
+</script>
+</body>
+</html>
