@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VirtualQ v1.4.0 — Detailed Step-by-Step Team Guide</title>
+<title>VirtualQ v1.4.1 — Detailed Step-by-Step Team Guide</title>
 <style>
-  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; line-height: 1.6; color: #1e293b; background: #f8fafc; max-width: 980px; margin: 0 auto; padding: 24px 20px; }
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; line-height: 1.65; color: #1e293b; background: #f8fafc; max-width: 980px; margin: 0 auto; padding: 24px 20px; }
   .top-bar { display: flex; justify-content: space-between; align-items: center; background: #0f172a; color: #f8fafc; padding: 16px 22px; border-radius: 10px; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
   .top-bar h1 { font-size: 20px; margin: 0; }
   .btn-print { background: #3b82f6; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; }
@@ -17,18 +17,19 @@
   h2 { color: #0f172a; border-bottom: 2px solid #cbd5e1; padding-bottom: 6px; margin-top: 28px; margin-bottom: 12px; }
   h3 { color: #1e40af; margin-top: 16px; margin-bottom: 6px; }
   ul, ol { padding-left: 22px; margin-bottom: 12px; }
+  li { margin-bottom: 6px; }
   code { background: #e2e8f0; padding: 2px 6px; border-radius: 4px; font-family: Consolas, monospace; font-size: 13px; }
   table { width: 100%; border-collapse: collapse; margin: 14px 0; background: #fff; }
   th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; font-size: 13px; }
   th { background: #f1f5f9; }
+  .note { background: #eff6ff; border-left: 4px solid #3b82f6; padding: 10px 14px; border-radius: 4px; margin: 12px 0; }
   .chk { list-style: none; padding-left: 4px; }
-  .chk li { margin-bottom: 6px; }
   @media print { .btn-print, .toc { display: none; } body { background: #fff; padding: 0; } }
 </style>
 </head>
 <body>
 <div class="top-bar">
-  <h1>VirtualQ v1.4.0 — Detailed Step-by-Step Team Guide</h1>
+  <h1>VirtualQ v1.4.1 — Detailed Step-by-Step Team Guide</h1>
   <button class="btn-print" onclick="window.print()">Print / Save as PDF</button>
 </div>
 
@@ -36,7 +37,7 @@
   <a href="#part0">0. Gear</a>
   <a href="#part1">1. PC Setup</a>
   <a href="#part2">2. Camera Rig</a>
-  <a href="#part3">3. Setup &amp; Phone</a>
+  <a href="#part3">3. Pair iPhone</a>
   <a href="#part4">4. Calibrate</a>
   <a href="#part5">5. UE 5.8 / Blender</a>
   <a href="#part6">6. Live Stage</a>
@@ -48,98 +49,110 @@
 
 <div class="flow">
   <div>1. Mount Phone<br>to Camera</div>
-  <div>2. Setup &amp; Pair<br>Auto-Match FOV</div>
+  <div>2. Setup &amp; Pair<br>6-DoF Tracking</div>
   <div>3. Calibrate<br>Lens &amp; Offset</div>
   <div>4. Stream 60Hz<br>Zero-Lag</div>
   <div>5. Layer Live<br>Green Screen</div>
   <div>6. Record &amp; Export<br>3D / AI / Comp</div>
 </div>
 
-<h2 id="part0">PART 0: What You Need on the Table Before Starting</h2>
+<h2 id="part0">PART 0: Exact Gear Checklist Before You Start</h2>
 <ul class="chk">
-  <li><label><input type="checkbox"> <strong>Windows 10/11 PC</strong> with VirtualQ v1.4.0 installed (no Python needed).</label></li>
+  <li><label><input type="checkbox"> <strong>Windows 10/11 PC</strong> with VirtualQ v1.4.1 installed (no Python needed).</label></li>
   <li><label><input type="checkbox"> <strong>Mirrorless Camera + Lens</strong> (charged battery + empty SD card inside).</label></li>
   <li><label><input type="checkbox"> <strong>iPhone 17 Pro</strong> (charged, rear camera &amp; LiDAR uncovered).</label></li>
   <li><label><input type="checkbox"> <strong>Metal Cold-Shoe Phone Mount</strong> (clamps iPhone tightly on top of camera).</label></li>
   <li><label><input type="checkbox"> <strong>HDMI Cable + USB 3.0 HDMI Capture Card</strong> (camera video into PC blue USB 3.0 port).</label></li>
-  <li><label><input type="checkbox"> <strong>Printed ChArUco Board</strong> (<code>Printable_Targets\VirtualQ_ChArUco_A4_100pct.png</code> printed at <strong>100% scale</strong>, taped flat to cardboard).</label></li>
+  <li><label><input type="checkbox"> <strong>Network:</strong> USB-C Gigabit Ethernet adapter for iPhone (best) OR same 5GHz Wi-Fi as PC.</label></li>
+  <li><label><input type="checkbox"> <strong>Printed ChArUco Board:</strong> <code>Printable_Targets\VirtualQ_ChArUco_A4_100pct.png</code> printed at <strong>100% scale</strong>, taped flat to cardboard.</label></li>
+  <li><label><input type="checkbox"> <strong>Printed AprilTags (only if using Safari 6-DoF Vision):</strong> <code>Printable_Targets\VirtualQ_AprilTags_36h11.png</code> taped flat to wall/ceiling.</label></li>
 </ul>
 
-<h2 id="part1">PART 1: First-Time PC Setup (1 Minute, Once Per Office PC)</h2>
+<h2 id="part1">PART 1: First-Time PC Setup &amp; 1-Click Auto-Updates</h2>
 <ol>
-  <li>Run <strong><code>VirtualQ-Setup-v1.4.0.exe</code></strong> (or unzip the portable folder) and double-click <strong>VirtualQ</strong> on your Desktop.</li>
-  <li>If Windows Firewall blocks the phone, open <strong>1. Setup &amp; Phone</strong> and click <strong>Fix Windows Firewall</strong> (or run <code>Configure_Windows_Firewall.bat</code> as Administrator).</li>
-  <li>Click <strong>🔄 Updates</strong> in the top bar anytime to pull new versions from GitHub with 1 click.</li>
+  <li>Run <strong><code>VirtualQ-Setup-v1.4.1.exe</code></strong> (it automatically pre-configures <code>qtato/VirtualQ</code> for online updates) and double-click <strong>VirtualQ</strong> on your Desktop.</li>
+  <li>If Windows Firewall blocks your iPhone, open <strong>1. Setup &amp; Phone</strong> and click <strong>Fix Windows Firewall</strong> (or right-click <code>Configure_Windows_Firewall.bat</code> → <strong>Run as Administrator</strong>).</li>
+  <li>Whenever a new update is released, click <strong>🔄 Updates</strong> in the top bar → <strong>Check for Updates</strong> → <strong>Download &amp; Install</strong>.</li>
 </ol>
 
-<h2 id="part2">PART 2: Setting Up the Physical Camera Rig (5 Minutes)</h2>
+<h2 id="part2">PART 2: Physical Camera Rig Assembly (5 Minutes)</h2>
 <ol>
-  <li><strong>Clamp iPhone to Camera:</strong> Slide the metal cold-shoe mount onto the mirrorless camera's hot-shoe and tighten it completely. Clamp the iPhone 17 Pro facing forward. <strong>Golden Rule:</strong> Once tightened, <strong>never bump or twist the phone</strong>.</li>
-  <li><strong>Clean HDMI Out:</strong> In the mirrorless camera menu, turn <strong>HDMI Info Display = OFF</strong> so icons don't appear on the PC. Plug HDMI → USB Capture Card → PC blue USB 3.0 port.</li>
-  <li><strong>Network (Best):</strong> Plug a USB-C to Gigabit Ethernet adapter into the iPhone 17 Pro → Ethernet cable to router/PC → turn <strong>Wi-Fi OFF</strong> on the iPhone. <em>(Backup: same 5GHz Wi-Fi as PC.)</em></li>
+  <li><strong>Clamp iPhone to Camera:</strong> Slide the metal cold-shoe mount onto the mirrorless camera's hot-shoe and tighten completely. Clamp the iPhone 17 Pro facing forward. <strong>Golden Rule:</strong> Once tightened, <strong>never bump or twist the phone</strong>.</li>
+  <li><strong>Clean HDMI Out:</strong> In the mirrorless camera menu, turn <strong>HDMI Info Display = OFF</strong> so icons don't appear on the PC. Plug HDMI → USB 3.0 Capture Card → PC blue USB 3.0 port.</li>
+  <li><strong>Network:</strong> Plug a USB-C Gigabit Ethernet adapter into iPhone 17 Pro → Ethernet cable to router/PC → turn <strong>Wi-Fi OFF</strong> on iPhone. <em>(Backup: same 5GHz Wi-Fi as PC.)</em></li>
 </ol>
 
-<h2 id="part3">PART 3: Setup &amp; Pair Your iPhone (2 Minutes)</h2>
-<p>Open <strong>1. Setup &amp; Phone</strong> in the left sidebar:</p>
-<h3>Left Card — Camera &amp; Lens (Auto-Matches iPhone)</h3>
+<h2 id="part3">PART 3: Setup Camera &amp; Pair iPhone (<code>1. Setup &amp; Phone</code>)</h2>
+<p>First, on the <strong>Left Card (Camera &amp; Lens)</strong>:</p>
 <ol>
   <li>Tap your mirrorless <strong>Sensor Format</strong> (<code>Full Frame 36mm</code>, <code>APS-C 23.5mm</code>, or <code>Micro 4/3</code>).</li>
   <li>Tap your mirrorless <strong>Focal Length</strong> (<code>16mm</code>–<code>135mm</code>, or click <strong>Auto-Detect from Photo</strong>).</li>
-  <li>Keep <strong>Auto-Match iPhone Camera: ON</strong> — VirtualQ automatically picks the best iPhone 17 Pro rear lens and auto-zooms the phone's live camera to match your mirrorless lens!</li>
+  <li>Keep <strong>Auto-Match iPhone Camera: ON</strong> — VirtualQ automatically picks and zooms your iPhone 17 Pro lens to match your mirrorless lens.</li>
 </ol>
-<h3>Right Card — Connect iPhone 17 Pro</h3>
+<p>Next, on the <strong>Right Card (Connect iPhone 17 Pro)</strong>, choose your tracking method:</p>
+<h3>Option A — BEST: Native <code>VirtualQ</code> iPhone App (60Hz ARKit + LiDAR Mesh, Zero Markers)</h3>
+<ol>
+  <li><em>One-time install (no Mac needed):</em> Run <code>gh auth refresh -s workflow</code> and push <code>.github/workflows/build-ios-ipa.yml</code> to <code>qtato/VirtualQ</code> → open GitHub <strong>Actions</strong> → run <strong>Build VirtualQ iOS IPA</strong> → download <code>VirtualQ.ipa</code> → install onto iPhone using free <strong>Sideloadly</strong> or <strong>AltStore</strong> → on iPhone open <em>Settings → General → VPN &amp; Device Management → Trust</em>.</li>
+  <li>Open <strong>VirtualQ</strong> on iPhone → scan the QR code on PC (or tap <strong>Reconnect</strong>).</li>
+  <li>Wait 2 seconds until the top pill says <strong><code>LiDAR OK</code></strong> and <strong><code>60Hz</code></strong>. Walking, dollying, tilting, and panning now move the virtual camera in real time with millimeter accuracy.</li>
+</ol>
+<h3>Option B — Zero-Install Safari Web App (<code>6-DoF VISION</code> AprilTags OR 3-DoF Gyro)</h3>
+<ol>
+  <li>Leave Connection Mode on <strong>HTTP (Instant — Start Here!)</strong> (<code>8865</code>) and scan the QR code with your iPhone Camera — it opens immediately in Safari.</li>
+  <li><strong>One-Time Trust Setup:</strong> Tap <strong>1. Trust Profile</strong> (<code>.mobileconfig</code>) → <strong>Allow</strong> → iPhone <em>Settings → Profile Downloaded → Install</em> → <em>Settings → General → About → Certificate Trust Settings</em> → turn <strong>VirtualQ Studio Local Root CA ON</strong>.</li>
+  <li>Return to Safari and tap <strong>2. Switch to HTTPS</strong> (<code>8866</code>). <em>(Optional: tap Share → Add to Home Screen to pin VirtualQ.)</em></li>
+  <li><strong>For True 6-DoF (<code>X, Y, Z + Rotation</code>):</strong> Tape printed <code>VirtualQ_AprilTags_36h11.png</code> to your wall/ceiling and tap <strong>6-DoF VISION</strong> in the bottom dock until the pill shows <strong><code>🟢 6-DoF LOCK</code></strong>.</li>
+  <li><strong>For Quick Rotation-Only (3-DoF) Tests:</strong> Tap <strong>TRACK ON</strong> on the right rail (rotates Pan/Tilt/Roll without position).</li>
+</ol>
+
+<h2 id="part4">PART 4: Calibration (<code>3. Calibrate</code>, Once Per Lens)</h2>
+<ol>
+  <li><strong>4A. Lens Distortion (ChArUco):</strong> Click <strong>Scan Cameras</strong> → pick capture card → <strong>1. Open Camera</strong> → <strong>2. Auto-Capture: ON</strong> → slowly hold and tilt the printed ChArUco board (center, corners, tilted) until <code>10 / 10 frames</code> are saved (or snap from iPhone <strong>⚙️ Controls → Calibrate &amp; Sync → 📱 Snap ChArUco with iPhone</strong>) → click <strong>3. Solve Distortion</strong> (aim for <code>RMS &lt; 1.0 px</code>).</li>
+  <li><strong>4B. 6-DoF Rig Offset:</strong> Point the rig at the printed ChArUco board so both cameras see it → take 1 photo on the mirrorless camera + 1 photo on the iPhone → upload both under <strong>Dual-Photo 6-DoF Rig Offset Auto-Align</strong> → click <strong>Auto-Solve 6-DoF Rig Offset</strong>.</li>
+</ol>
+
+<h2 id="part5">PART 5: Connecting Unreal Engine 5.8 or Blender 5.x (Live 3D Scene)</h2>
 <ul>
-  <li><strong>Safari Web App (Zero Install):</strong> Leave Connection Mode on <strong>HTTP (Instant — Start Here!)</strong> (<code>8865</code>) and scan the QR code with your iPhone Camera — it opens immediately in Safari.
+  <li><strong>Unreal Engine 5.8:</strong> Enable plugins <code>LiveLinkOpenTrackIO</code>, <code>CameraCalibration</code>, <code>LensComponent</code>. In Live Link panel → <strong>+ Source → OpenTrackIO</strong> on UDP port <strong><code>55555</code></strong> (or FreeD on <code>40000</code>). Run <code>Integrations\Unreal_Engine_5.8\setup_virtualq_ue58.py</code>.</li>
+  <li><strong>Blender 5.x:</strong> <em>Edit → Preferences → Add-ons → Install from Disk</em> → select <code>Integrations\Blender_5x\virtualq_live_link.py</code>. Press <code>N</code> in 3D View → <strong>VirtualQ</strong> tab → <strong>Start OpenVP Listener</strong> (port <strong><code>55556</code></strong>).</li>
+</ul>
+
+<h2 id="part6">PART 6: On-Set Shooting (<code>2. Live Stage</code> — Exact Order Every Take)</h2>
+<ol>
+  <li><strong>Tracking Feel:</strong> Click <strong>⚡ Zero-Lag</strong> (recommended for live shooting), <strong>🎯 Balanced</strong>, or <strong>🎥 Smooth</strong> (also available on iPhone under <strong>⚙️ Controls → Lens &amp; Feel</strong>).</li>
+  <li><strong>Live Key &amp; Sync:</strong> Expand <strong>🎛️ Live Green Screen Key, HDMI Delay Sync &amp; Rig Offset</strong> below the stage → pick HDMI Capture Device → <strong>Start Live Footage</strong> → pick Green/Blue Screen → adjust Hue/Spill/Opacity.</li>
+  <li><strong>Anti-Slide Sync Test:</strong> Pan left/right smoothly while watching the 3D Stage; slide <strong>HDMI Delay Sync (ms)</strong> (usually <code>40–65ms</code>) until real footage and 3D grid move as ONE solid image.</li>
+  <li>Stand at your starting mark → tap <strong>Zero Origin</strong> (PC or iPhone).</li>
+  <li><strong>The 3-Button Clap Routine (Exact Order):</strong>
     <ol>
-      <li>Tap <strong>1. Trust Profile</strong> (<code>.mobileconfig</code>) → <strong>Allow</strong>.</li>
-      <li>Open iPhone <em>Settings → Profile Downloaded → Install</em>.</li>
-      <li>Open <em>Settings → General → About → Certificate Trust Settings</em> → turn <strong>VirtualQ Studio Local Root CA ON</strong>.</li>
-      <li>Return to Safari and tap <strong>2. Switch to HTTPS</strong> (<code>8866</code>) to unlock <strong>3D HUD</strong>, <strong>CAM</strong> (auto-matched), <strong>PC LIVE</strong>, and <strong>60Hz TRACK ON</strong>.</li>
-      <li><em>Optional:</em> Tap <strong>Share → Add to Home Screen</strong> in Safari to pin <strong>VirtualQ</strong> like a native app.</li>
+      <li>Press <strong>Record</strong> on your mirrorless camera (records 4K to SD card).</li>
+      <li>Tap <strong>● REC</strong> on PC or iPhone (records 3D camera track).</li>
+      <li>Tap <strong>SLATE</strong> on iPhone (or clap hands once in front of the lens).</li>
+      <li>Shoot your scene.</li>
+      <li>Tap <strong>■ STOP</strong> on PC/iPhone, then stop your mirrorless camera.</li>
     </ol>
   </li>
-  <li><strong>Native iOS App (<code>VirtualQ-iOS</code>):</strong> Open VirtualQ on iPhone and scan either QR code to stream 60Hz <strong>ARKit + LiDAR</strong> (<code>UDP 55550</code> &amp; <code>40001</code>).</li>
-</ul>
-
-<h2 id="part4">PART 4: Calibration (Once Per Lens)</h2>
-<p>Open <strong>3. Calibrate</strong> in the left sidebar:</p>
-<ol>
-  <li><strong>Lens Distortion:</strong> Click <strong>Scan Cameras</strong> → <strong>1. Open Camera</strong> → <strong>2. Auto-Capture: ON</strong> → slowly tilt the printed ChArUco board until <code>10 / 10 frames</code> are saved (or snap from iPhone <strong>⚙️ Controls → Calibrate &amp; Sync → 📱 Snap ChArUco with iPhone</strong>) → click <strong>3. Solve Distortion</strong> (aim for <code>RMS &lt; 1.0 px</code>).</li>
-  <li><strong>6-DoF Rig Offset:</strong> Take 1 ChArUco photo on the mirrorless camera + 1 on the iPhone, upload both under <strong>Dual-Photo 6-DoF Rig Offset Auto-Align</strong>, and click <strong>Auto-Solve 6-DoF Rig Offset</strong>.</li>
 </ol>
 
-<h2 id="part5">PART 5: Connecting Unreal Engine 5.8 or Blender 5.x (Optional Live 3D View)</h2>
-<ul>
-  <li><strong>Unreal Engine 5.8:</strong> Enable <code>LiveLinkOpenTrackIO</code>, <code>CameraCalibration</code>, <code>LensComponent</code>. In Live Link, add <strong>OpenTrackIO Source</strong> on UDP port <strong><code>55555</code></strong> (or FreeD on <code>40000</code>). Run <code>Integrations\Unreal_Engine_5.8\setup_virtualq_ue58.py</code>.</li>
-  <li><strong>Blender 5.x:</strong> Install <code>Integrations\Blender_5x\virtualq_live_link.py</code>, press <code>N</code> in 3D View → <strong>VirtualQ</strong> tab → <strong>Start OpenVP Listener</strong> (port <strong><code>55556</code></strong>).</li>
-</ul>
-
-<h2 id="part6">PART 6: On-Set Shooting (Live Stage &amp; Zero-Lag Sync)</h2>
-<p>Open <strong>2. Live Stage</strong> in the left sidebar:</p>
-<ol>
-  <li><strong>Tracking Feel:</strong> Choose <strong>⚡ Zero-Lag</strong> (instant raw response), <strong>🎯 Balanced</strong>, or <strong>🎥 Smooth</strong> (also available on iPhone under <strong>⚙️ Controls → Lens &amp; Feel</strong>).</li>
-  <li><strong>Live Key &amp; Sync:</strong> Expand <strong>🎛️ Live Green Screen Key, HDMI Delay Sync &amp; Rig Offset</strong> below the stage → pick your Capture Device → <strong>Start Live Footage</strong> → adjust Hue/Spill/Opacity.</li>
-  <li><strong>Anti-Slide Sync:</strong> Pan left/right and slide <strong>HDMI Delay Sync (ms)</strong> (typically <code>40–65ms</code>) until live footage and the 3D stage lock together.</li>
-  <li>Tap <strong>Zero Origin</strong> (PC or iPhone) at your starting mark.</li>
-  <li><strong>3-Button Clap Routine:</strong> Record on Mirrorless → tap <strong>● REC</strong> on PC/iPhone → tap <strong>SLATE</strong> (or clap once) → shoot → tap <strong>■ STOP</strong>.</li>
-</ol>
-
-<h2 id="part7">PART 7: Post-Production (4. Takes &amp; Export)</h2>
-<p>Open <strong>4. Takes &amp; Export</strong> in the left sidebar:</p>
+<h2 id="part7">PART 7: Post-Production (<code>4. Takes &amp; Export</code>)</h2>
 <ul>
   <li><strong>Blender + AI Passes (<code>.py</code>):</strong> Run in Blender Scripting tab, press <code>Ctrl+F12</code> to render synced <strong>Beauty, Depth (Mist), and Normal</strong> passes for ComfyUI / ControlNet / Wan / VACE.</li>
   <li><strong>Unreal Engine 5.8 Sequencer (<code>.py</code>):</strong> Run via <code>Tools &gt; Execute Python Script</code> to create a keyframed <code>LevelSequence</code> for Movie Render Queue.</li>
   <li><strong>AI / 3DGS (<code>transforms_ai.json</code>):</strong> Ready for LichtFeld Studio, Nerfstudio, 3DGS, and CameraCtrl.</li>
+  <li><strong><code>.chan</code>:</strong> Direct camera track import for Nuke and After Effects.</li>
   <li><strong>Final Composite:</strong> Key your 4K SD-card footage in <strong>CorridorKey</strong>, then layer over your 3D/AI render in DaVinci Resolve / After Effects aligned to the clap frame.</li>
 </ul>
 
-<h2 id="part8">PART 8: Quick Troubleshooting</h2>
+<h2 id="part8">PART 8: Troubleshooting (Every Common Question Answered)</h2>
 <table>
-  <tr><th>Problem</th><th>Fix</th></tr>
-  <tr><td>Tracking feels laggy</td><td>Switch <strong>Tracking Feel</strong> to <strong>⚡ Zero-Lag</strong> on PC (<strong>2. Live Stage</strong>) or iPhone (<strong>⚙️ Controls → Lens &amp; Feel</strong>).</td></tr>
+  <tr><th>Problem</th><th>Exact Fix</th></tr>
+  <tr><td>Walking/moving camera doesn't move 3D view</td><td>Safari gyro only tracks rotation (3-DoF). Use the <strong>Native VirtualQ iOS App</strong> (ARKit + LiDAR) OR tap <strong>6-DoF VISION</strong> in Safari while pointing at printed AprilTags.</td></tr>
+  <tr><td>Tracking feels laggy</td><td>Click <strong>⚡ Zero-Lag</strong> on PC (<strong>2. Live Stage</strong>) or iPhone (<strong>⚙️ Controls → Lens &amp; Feel</strong>).</td></tr>
   <tr><td>QR opens blank / cert error</td><td>Leave Connection Mode on <strong>HTTP (Instant — Start Here!)</strong>, scan again, then install <strong>1. Trust Profile</strong> before tapping <strong>2. Switch to HTTPS</strong>.</td></tr>
   <tr><td>Source stays on <code>simulator</code></td><td>Click <strong>Fix Windows Firewall</strong> in <strong>1. Setup &amp; Phone</strong>. Ensure iPhone &amp; PC are on the same network.</td></tr>
   <tr><td>Background slides when panning</td><td>Slide <strong>HDMI Delay Sync (ms)</strong> in <strong>2. Live Stage</strong> (or iPhone <strong>⚙️ Controls → Calibrate &amp; Sync</strong>) to <code>45–65ms</code>.</td></tr>
+  <tr><td>Background shifts when tilting</td><td>Re-run <strong>Auto-Solve 6-DoF Rig Offset</strong> in <strong>3. Calibrate</strong>; tighten phone mount.</td></tr>
+  <tr><td>No live video in 2. Live Stage</td><td>Close OBS/Zoom; click <strong>Scan Cameras</strong> in <strong>3. Calibrate</strong> and pick the detected Capture Device.</td></tr>
 </table>
 
 <script>
