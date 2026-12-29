@@ -10,6 +10,7 @@ final class ARTrackingEngine: NSObject, ObservableObject, ARSessionDelegate {
     private var connFreeD: NWConnection?
     @Published var isStreaming = false
     @Published var sendFreeD = false
+    @Published var autoFocusEnabled = true
     @Published var trackingQuality = "Ready"
     @Published var livePoseText = "0° / 0°"
     @Published var liveXYZText = "X 0.00  Y 0.00  Z 0.00"
@@ -40,7 +41,7 @@ final class ARTrackingEngine: NSObject, ObservableObject, ARSessionDelegate {
         let cfg = ARWorldTrackingConfiguration()
         cfg.worldAlignment = .gravity
         cfg.planeDetection = [.horizontal, .vertical]
-        cfg.isAutoFocusEnabled = false
+        cfg.isAutoFocusEnabled = autoFocusEnabled
         if let best60 = ARWorldTrackingConfiguration.supportedVideoFormats.first(where: { $0.framesPerSecond == 60 }) {
             cfg.videoFormat = best60
         }
@@ -78,6 +79,13 @@ final class ARTrackingEngine: NSObject, ObservableObject, ARSessionDelegate {
 
     func resetTracking() {
         session.run(currentConfig, options: [.resetTracking, .removeExistingAnchors])
+    }
+
+    func setAutoFocus(_ enabled: Bool) {
+        autoFocusEnabled = enabled
+        if isStreaming {
+            session.run(currentConfig)
+        }
     }
 
     func stop() {

@@ -432,7 +432,7 @@ def test_highres_charuco_and_pwa_endpoints():
 
     with TestClient(app) as client:
         h = client.get("/api/health").json()
-        assert h["version"] == "1.5.0"
+        assert h["version"] == "1.5.1"
         assert h["app"] == "VirtualQ"
         am = client.post("/api/phone-auto-match", json={"enabled": True})
         assert am.status_code == 200 and am.json()["auto_match_phone"] is True
@@ -558,4 +558,4 @@ def test_camera_rec_trigger_hdmi_tally_and_detect():
 
     alt = json.loads((Path(__file__).resolve().parent.parent / "altstore-source.json").read_text(encoding="utf-8"))
     assert alt["apps"][0]["bundleIdentifier"] == "com.diqin.virtualq"
-    assert alt["apps"][0]["versions"][0]["version"] == "1.5.0"
+    assert alt["apps"][0]["versions"][0]["version"] == "1.5.1"

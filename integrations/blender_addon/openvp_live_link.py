@@ -1,7 +1,7 @@
 ﻿bl_info = {
     "name": "VirtualQ Live Link (OpenTrackIO + FreeD)",
     "author": "VirtualQ",
-    "version": (1, 5, 0),
+    "version": (1, 5, 1),
     "blender": (4, 2, 0),
     "location": "View3D > N-Panel > VirtualQ",
     "description": "Zero-cost real-time OpenTrackIO & FreeD camera tracking + lens distortion for Blender",

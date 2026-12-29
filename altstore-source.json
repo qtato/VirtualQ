@@ -12,10 +12,10 @@
       "localizedDescription": "Real-time 60Hz ARKit + LiDAR 6-DoF camera tracking for Unreal Engine 5.8 and Blender 5.x.",
       "versions": [
         {
-          "version": "1.5.0",
+          "version": "1.5.1",
           "date": "2026-12-29",
-          "localizedDescription": "Auto-Detect Camera + Blender 5.x Auto-Play & Record on Camera REC + User-Approved Wi-Fi Updates.",
-          "downloadURL": "https://github.com/qtato/VirtualQ/releases/download/v1.5.0/VirtualQ.ipa",
+          "localizedDescription": "Live iPhone Auto-Focus toggle (ON by default) + Camera Auto-Detect & Blender Auto-Play on REC.",
+          "downloadURL": "https://github.com/qtato/VirtualQ/releases/download/v1.5.1/VirtualQ.ipa",
           "size": 135164,
           "minOSVersion": "17.0"
         }

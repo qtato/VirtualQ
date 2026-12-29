@@ -111,6 +111,10 @@ struct DirectorHUDView: View {
                 Form {
                     Section("Mirrorless Lens") {
                         Toggle("Auto-Match Fill", isOn: $autoMatchFill)
+                        Toggle("iPhone Auto-Focus", isOn: Binding(
+                            get: { tracker.autoFocusEnabled },
+                            set: { tracker.setAutoFocus($0) }
+                        ))
                         if !appState.lenses.isEmpty {
                             Picker("Active Lens", selection: Binding(
                                 get: { appState.selectedLensId },
