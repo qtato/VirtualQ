@@ -1,0 +1,32 @@
+name: Build VirtualQ iOS IPA
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+jobs:
+  build-ios:
+    runs-on: macos-15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode Project & Build Unsigned IPA
+        working-directory: VirtualQ-iOS
+        run: |
+          xcodegen generate
+          xcodebuild -project VirtualQ.xcodeproj -scheme VirtualQ -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO build CONFIGURATION_BUILD_DIR=build
+          mkdir -p Payload
+          cp -r build/VirtualQ.app Payload/
+          zip -r VirtualQ.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VirtualQ-iOS-IPA
+          path: VirtualQ-iOS/VirtualQ.ipa
+      - name: Attach IPA to GitHub Release on Tag Push
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${GITHUB_REF_NAME}" VirtualQ-iOS/VirtualQ.ipa --clobber || true
