@@ -1,7 +1,7 @@
 ﻿bl_info = {
     "name": "VirtualQ Live Link (OpenTrackIO + FreeD)",
     "author": "VirtualQ",
-    "version": (1, 4, 4),
+    "version": (1, 5, 0),
     "blender": (4, 2, 0),
     "location": "View3D > N-Panel > VirtualQ",
     "description": "Zero-cost real-time OpenTrackIO & FreeD camera tracking + lens distortion for Blender",
@@ -24,7 +24,24 @@ _STATE = {
     "latest": None,
     "packets": 0,
     "record": False,
+    "remote_rec": False,
+    "last_take_name": "",
 }
+
+
+def _set_blender_playback(playing: bool) -> None:
+    wm = getattr(bpy.context, "window_manager", None)
+    if not wm or not wm.windows:
+        return
+    win = wm.windows[0]
+    scr = win.screen
+    if bool(scr.is_animation_playing) == bool(playing):
+        return
+    try:
+        with bpy.context.temp_override(window=win, screen=scr):
+            bpy.ops.screen.animation_play()
+    except Exception:
+        pass
 
 
 def _pose_to_blender_matrix(
@@ -149,12 +166,32 @@ def _apply_timer():
             if sdim.get("height"):
                 cam_obj.data.sensor_height = float(sdim["height"])
 
+        trk = pkt.get("tracker", {})
+        remote_rec = bool(trk.get("recording", False))
+        take_name = str(trk.get("takeName", "") or "")
+        if scene.openvp_auto_rec_sync:
+            if remote_rec and not _STATE["remote_rec"]:
+                _STATE["remote_rec"] = True
+                _STATE["record"] = True
+                _STATE["last_take_name"] = take_name
+                if scene.openvp_new_action_per_take:
+                    act = bpy.data.actions.new(name=f"VirtualQ_{take_name or 'Take'}")
+                    cam_obj.animation_data_create().action = act
+                if scene.openvp_rewind_on_rec:
+                    scene.frame_set(scene.frame_start)
+                _set_blender_playback(True)
+            elif not remote_rec and _STATE["remote_rec"]:
+                _STATE["remote_rec"] = False
+                _STATE["record"] = False
+                _set_blender_playback(False)
+
         if _STATE["record"] and bpy.context.screen.is_animation_playing:
             f = scene.frame_current
             cam_obj.keyframe_insert(data_path="location", frame=f)
             cam_obj.keyframe_insert(data_path="rotation_euler", frame=f)
             if cam_obj.data:
                 cam_obj.data.keyframe_insert(data_path="lens", frame=f)
+                cam_obj.data.dof.keyframe_insert(data_path="focus_distance", frame=f)
     return 1.0 / 90.0
 
 
@@ -232,6 +269,31 @@ class OPENVP_OT_ZeroPC(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class OPENVP_OT_ToggleRecSync(bpy.types.Operator):
+    bl_idname = "openvp.toggle_rec_sync"
+    bl_label = "REC / Stop (Sync PC)"
+
+    def execute(self, context):
+        want_start = not _STATE["record"]
+        def _do():
+            try:
+                if want_start:
+                    data = json.dumps({"name": "BlenderTake", "fps": 30.0}).encode("utf-8")
+                    req = urllib.request.Request(
+                        "http://127.0.0.1:8865/api/takes/start",
+                        data=data,
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                else:
+                    req = urllib.request.Request("http://127.0.0.1:8865/api/takes/stop", method="POST")
+                urllib.request.urlopen(req, timeout=1.5).close()
+            except Exception:
+                pass
+        threading.Thread(target=_do, daemon=True).start()
+        return {"FINISHED"}
+
+
 class OPENVP_PT_Panel(bpy.types.Panel):
     bl_label = "VirtualQ Live Link"
     bl_idname = "OPENVP_PT_panel"
@@ -259,6 +321,14 @@ class OPENVP_PT_Panel(bpy.types.Panel):
         r2.operator("openvp.reset_origin", icon="WORLD")
         box.operator("openvp.zero_pc", icon="FILE_REFRESH")
 
+        box2 = layout.box()
+        rec_lbl = "● RECORDING (SYNCED)" if _STATE["record"] else "Ready"
+        box2.label(text=f"REC Sync: {rec_lbl}", icon="REC" if _STATE["record"] else "RADIOBUT_OFF")
+        box2.prop(scene, "openvp_auto_rec_sync")
+        box2.prop(scene, "openvp_rewind_on_rec")
+        box2.prop(scene, "openvp_new_action_per_take")
+        box2.operator("openvp.toggle_rec_sync", icon="REC")
+
         layout.label(text=f"Packets: {_STATE['packets']}")
         pkt = _STATE["latest"]
         if pkt:
@@ -278,6 +348,7 @@ classes = (
     OPENVP_OT_AnchorHere,
     OPENVP_OT_ResetOrigin,
     OPENVP_OT_ZeroPC,
+    OPENVP_OT_ToggleRecSync,
     OPENVP_PT_Panel,
 )
 
@@ -313,6 +384,15 @@ def register():
     bpy.types.Scene.openvp_sync_lens = bpy.props.BoolProperty(
         name="Sync Lens & Sensor", default=True
     )
+    bpy.types.Scene.openvp_auto_rec_sync = bpy.props.BoolProperty(
+        name="Auto-Play & Record on REC", default=True
+    )
+    bpy.types.Scene.openvp_rewind_on_rec = bpy.props.BoolProperty(
+        name="Rewind to Frame 1 on REC", default=False
+    )
+    bpy.types.Scene.openvp_new_action_per_take = bpy.props.BoolProperty(
+        name="New Action Per Take", default=True
+    )
     for c in classes:
         bpy.utils.register_class(c)
 
@@ -334,6 +414,9 @@ def unregister():
         "openvp_anchor_yaw",
         "openvp_roll_offset",
         "openvp_sync_lens",
+        "openvp_auto_rec_sync",
+        "openvp_rewind_on_rec",
+        "openvp_new_action_per_take",
     ):
         if hasattr(bpy.types.Scene, prop):
             delattr(bpy.types.Scene, prop)

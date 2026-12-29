@@ -27,6 +27,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from openvp.camera_manager import CameraManager
+from openvp.camera_trigger import (
+    CameraRecTriggerConfig,
+    CameraRecTriggerManager,
+    analyze_hdmi_tally_frame,
+    detect_connected_cameras,
+)
 from openvp.compositor import LiveCompositor
 from openvp.lens.calibration import (
     CameraCalibratorSession,
@@ -92,6 +98,51 @@ def _on_hub_step(pose: Pose6DoF, lens: LensProfile) -> None:
         if frame is None:
             frame = compositor.last_raw_frame
         recorder.record_sample(pose, lens, frame)
+        hub.recorded_frame_idx = len(recorder.frames)
+
+
+def _start_recording_synced(
+    name: str = "", fps: float = 30.0, record_video: bool = False, source: str = "manual"
+):
+    meta = recorder.start_take(
+        name or rec_trigger.config.take_prefix,
+        hub.camera,
+        hub.lens,
+        fps=fps,
+        record_video=record_video,
+    )
+    hub.is_recording = True
+    hub.active_take_name = meta.take_id
+    hub.recorded_frame_idx = 0
+    if source == "manual" and rec_trigger.config.mode in ("canon_ccapi", "lumix_wifi", "blackmagic_rest"):
+        rec_trigger.trigger_remote_camera_rec(True)
+    return meta
+
+
+def _stop_recording_synced(source: str = "manual"):
+    meta = recorder.stop_take()
+    hub.is_recording = False
+    hub.active_take_name = ""
+    hub.recorded_frame_idx = len(recorder.frames)
+    if source == "manual" and rec_trigger.config.mode in ("canon_ccapi", "lumix_wifi", "blackmagic_rest"):
+        rec_trigger.trigger_remote_camera_rec(False)
+    return meta
+
+
+def _on_camera_rec_change(active: bool, reason: str) -> None:
+    if active and not recorder.recording:
+        _start_recording_synced(
+            name=rec_trigger.config.take_prefix,
+            fps=float(hub.output_config.target_hz),
+            record_video=rec_trigger.config.auto_record_video,
+            source=reason,
+        )
+    elif not active and recorder.recording:
+        _stop_recording_synced(source=reason)
+    hub.trigger_status = rec_trigger.get_status()
+
+
+rec_trigger = CameraRecTriggerManager(camera_mgr, on_rec_change=_on_camera_rec_change)
 
 
 hub.on_step_callback = _on_hub_step
@@ -140,6 +191,7 @@ async def lifespan(_app: FastAPI):
         _optical_task.cancel()
     if _capture_device is not None:
         _capture_device.release()
+    rec_trigger.stop()
     await hub.stop()
 
 
@@ -467,6 +519,7 @@ async def get_state() -> dict[str, Any]:
     snap["recording"] = recorder.recording
     snap["recorded_frames"] = len(recorder.frames)
     snap["active_take_id"] = recorder.current_take.take_id if recorder.current_take else None
+    snap["camera_trigger"] = rec_trigger.get_status()
     _sync_auto_phone_spec()
     snap["auto_match_phone"] = auto_match_phone
     snap["phone_spec"] = phone_spec.model_dump()
@@ -713,13 +766,13 @@ async def ws_companion(ws: WebSocket) -> None:
                 hub.set_stage_zero()
                 await ws.send_text(json.dumps({"ok": True, "cmd": "zero"}))
             elif cmd == "rec_start":
-                meta = recorder.start_take(
-                    msg.get("name", ""), hub.camera, hub.lens, fps=float(hub.output_config.target_hz)
+                meta = _start_recording_synced(
+                    msg.get("name", ""), fps=float(hub.output_config.target_hz), source="manual"
                 )
                 await ws.send_text(json.dumps({"ok": True, "cmd": "rec_start", "take_id": meta.take_id}))
             elif cmd == "rec_stop":
                 if recorder.recording:
-                    meta = recorder.stop_take()
+                    meta = _stop_recording_synced(source="manual")
                     await ws.send_text(json.dumps({"ok": True, "cmd": "rec_stop", "take_id": meta.take_id}))
             elif cmd == "ping":
                 await ws.send_text(json.dumps({"ok": True, "cmd": "ping"}))
@@ -908,8 +961,8 @@ class StartTakeReq(BaseModel):
 
 @app.post("/api/takes/start")
 async def start_take(req: StartTakeReq) -> dict[str, Any]:
-    meta = recorder.start_take(
-        req.name, hub.camera, hub.lens, fps=req.fps, record_video=req.record_video
+    meta = _start_recording_synced(
+        req.name, fps=req.fps, record_video=req.record_video, source="manual"
     )
     return {"take": meta.model_dump()}
 
@@ -917,10 +970,41 @@ async def start_take(req: StartTakeReq) -> dict[str, Any]:
 @app.post("/api/takes/stop")
 async def stop_take() -> dict[str, Any]:
     try:
-        meta = recorder.stop_take()
+        meta = _stop_recording_synced(source="manual")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     return {"take": meta.model_dump()}
+
+
+# --- Mirrorless Camera Auto-Detect & Universal REC Trigger ---
+
+@app.get("/api/camera-trigger/detect")
+def api_camera_trigger_detect() -> dict[str, Any]:
+    return detect_connected_cameras(camera_mgr)
+
+
+@app.get("/api/camera-trigger/status")
+def api_camera_trigger_status() -> dict[str, Any]:
+    return rec_trigger.get_status()
+
+
+@app.post("/api/camera-trigger/config")
+def api_camera_trigger_config(cfg: CameraRecTriggerConfig) -> dict[str, Any]:
+    rec_trigger.update_config(cfg)
+    hub.trigger_status = rec_trigger.get_status()
+    return hub.trigger_status
+
+
+@app.get("/api/camera-trigger/tally-preview.jpg")
+def api_camera_trigger_tally_preview() -> Response:
+    jpg = rec_trigger.last_preview_jpeg
+    if not jpg:
+        frame = camera_mgr.get_latest_frame()
+        if frame is not None:
+            _, _, jpg = analyze_hdmi_tally_frame(frame, rec_trigger.config)
+    if not jpg:
+        raise HTTPException(status_code=404, detail="No HDMI capture frame available")
+    return Response(content=jpg, media_type="image/jpeg")
 
 
 @app.get("/api/takes")

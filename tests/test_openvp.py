@@ -432,7 +432,7 @@ def test_highres_charuco_and_pwa_endpoints():
 
     with TestClient(app) as client:
         h = client.get("/api/health").json()
-        assert h["version"] == "1.4.4"
+        assert h["version"] == "1.5.0"
         assert h["app"] == "VirtualQ"
         am = client.post("/api/phone-auto-match", json={"enabled": True})
         assert am.status_code == 200 and am.json()["auto_match_phone"] is True
@@ -501,3 +501,61 @@ def test_optical_apriltag_upright_pose():
     assert abs(pose.pan) < 15.0
     assert abs(pose.tilt) < 15.0
     assert abs(pose.roll) < 15.0
+
+
+def test_opentrackio_remote_rec_flag():
+    cam = CameraBodyProfile(id="c1", make="Sony", model="A7IV")
+    lens = LensProfile(id="l1", make="Sony", model="35mm")
+    pose = Pose6DoF(x=0.0, y=0.0, z=1.5, timestamp_s=100.0)
+    pkt = encode_opentrackio_packet(
+        pose, cam, lens, seq_num=7, target_hz=60, recording=True, take_name="ShotA", rec_frame=42
+    )
+    assert len(pkt) < 1472
+    dec = decode_opentrackio_packet(pkt)
+    assert dec["tracker"]["recording"] is True
+    assert dec["tracker"]["takeName"] == "ShotA"
+    assert dec["tracker"]["recFrame"] == 42
+
+
+def test_camera_rec_trigger_hdmi_tally_and_detect():
+    import json
+    from openvp.camera_trigger import (
+        CameraRecTriggerConfig,
+        CameraRecTriggerManager,
+        analyze_hdmi_tally_frame,
+    )
+
+    cfg = CameraRecTriggerConfig(enabled=True, mode="hdmi_tally", debounce_on=2, debounce_off=2)
+    red_frame = np.zeros((200, 320, 3), dtype=np.uint8)
+    red_frame[4:24, 6:44] = (0, 0, 255)  # Bright red REC dot in top-left ROI
+    is_red, ratio, jpg = analyze_hdmi_tally_frame(red_frame, cfg)
+    assert is_red is True
+    assert ratio > 0.2
+    assert jpg[:2] == b"\xff\xd8"
+
+    dark_frame = np.zeros((200, 320, 3), dtype=np.uint8)
+    is_red2, ratio2, _ = analyze_hdmi_tally_frame(dark_frame, cfg)
+    assert is_red2 is False
+    assert ratio2 == 0.0
+
+    events = []
+    mgr = CameraRecTriggerManager(None, on_rec_change=lambda a, r: events.append((a, r)))
+    mgr.update_config(cfg)
+    mgr.process_tally_sample(True, "hdmi_tally")
+    assert events == []
+    mgr.process_tally_sample(True, "hdmi_tally")
+    assert events == [(True, "hdmi_tally")]
+    mgr.process_tally_sample(False, "hdmi_tally")
+    mgr.process_tally_sample(False, "hdmi_tally")
+    assert events == [(True, "hdmi_tally"), (False, "hdmi_tally")]
+    mgr.stop()
+
+    with TestClient(app) as client:
+        det = client.get("/api/camera-trigger/detect")
+        assert det.status_code == 200
+        data = det.json()
+        assert len(data["guides"]) == 5
+
+    alt = json.loads((Path(__file__).resolve().parent.parent / "altstore-source.json").read_text(encoding="utf-8"))
+    assert alt["apps"][0]["bundleIdentifier"] == "com.diqin.virtualq"
+    assert alt["apps"][0]["versions"][0]["version"] == "1.5.0"

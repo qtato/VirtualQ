@@ -29,7 +29,7 @@
 </head>
 <body>
 <div class="top-bar">
-  <h1>VirtualQ v1.4.3 — Detailed Step-by-Step Team Guide</h1>
+  <h1>VirtualQ v1.5.0 — Detailed Step-by-Step Team Guide</h1>
   <button class="btn-print" onclick="window.print()">Print / Save as PDF</button>
 </div>
 
@@ -139,16 +139,26 @@
 </ol>
 <div class="note"><strong>7-Day Free Apple Signing Note:</strong> Apple's free personal signing expires every 7 days. Keep <strong>Sideloadly Wi-Fi Auto-Refresh</strong> enabled (default) so it re-signs automatically over Wi-Fi whenever your PC is on, or use <strong>SideStore</strong> (<code>sidestore.io</code>) to refresh directly on iPhone.</div>
 
+<h2 id="part3b">PART 3B: User-Approved Wi-Fi Auto-Updates on iPhone (SideStore / AltStore)</h2>
+<p>Once installed, you never need to plug your iPhone into a PC again to update VirtualQ:</p>
+<ol>
+  <li>Install <strong>SideStore</strong> (free, Wi-Fi wireless re-signing) once on your iPhone, then add VirtualQ's source URL:<br>
+    <code>https://raw.githubusercontent.com/qtato/VirtualQ/main/altstore-source.json</code></li>
+  <li>Whenever a new VirtualQ release is published, the iPhone app shows a <strong>⬆️ Update</strong> pill in the top bar.</li>
+  <li>Tap it and choose <strong>Approve &amp; Update via SideStore</strong> (nothing ever installs without your approval).</li>
+</ol>
+
 <h2 id="part4">PART 4: Calibration (<code>3. Calibrate</code>, Once Per Lens)</h2>
 <ol>
   <li><strong>4A. Lens Distortion (ChArUco):</strong> Click <strong>Scan Cameras</strong> → pick capture card → <strong>1. Open Camera</strong> → <strong>2. Auto-Capture: ON</strong> → slowly hold and tilt the printed ChArUco board (center, corners, tilted) until <code>10 / 10 frames</code> are saved (or snap from iPhone <strong>⚙️ Controls → Calibrate &amp; Sync → 📱 Snap ChArUco with iPhone</strong>) → click <strong>3. Solve Distortion</strong> (aim for <code>RMS &lt; 1.0 px</code>).</li>
   <li><strong>4B. 6-DoF Rig Offset:</strong> Point the rig at the printed ChArUco board so both cameras see it → take 1 photo on the mirrorless camera + 1 photo on the iPhone → upload both under <strong>Dual-Photo 6-DoF Rig Offset Auto-Align</strong> → click <strong>Auto-Solve 6-DoF Rig Offset</strong>.</li>
 </ol>
 
-<h2 id="part5">PART 5: Connecting Unreal Engine 5.8 or Blender 5.x (Live 3D Scene)</h2>
+<h2 id="part5">PART 5: Connecting Unreal Engine 5.8 or Blender 5.x (Live 3D Scene + Auto-REC Sync)</h2>
 <ul>
   <li><strong>Unreal Engine 5.8:</strong> Enable plugins <code>LiveLinkOpenTrackIO</code>, <code>CameraCalibration</code>, <code>LensComponent</code>. In Live Link panel → <strong>+ Source → OpenTrackIO</strong> on UDP port <strong><code>55555</code></strong> (or FreeD on <code>40000</code>). Run <code>Integrations\Unreal_Engine_5.8\setup_virtualq_ue58.py</code>.</li>
-  <li><strong>Blender 5.x:</strong> Drag &amp; drop <code>Integrations\Blender_5x\virtualq_live_link_blender5x.zip</code> onto Blender (or <em>Edit → Preferences → Add-ons → Install from Disk</em> → select <code>virtualq_live_link_blender5x.zip</code>). Press <code>N</code> in 3D View → <strong>VirtualQ</strong> tab → <strong>Start VirtualQ Listener</strong> (port <strong><code>55556</code></strong>).</li>
+  <li><strong>Blender 5.x:</strong> Drag &amp; drop <code>Integrations\Blender_5x\virtualq_live_link_blender5x.zip</code> onto Blender (or <em>Edit → Preferences → Add-ons → Install from Disk</em> → select <code>virtualq_live_link_blender5x.zip</code>). Press <code>N</code> in 3D View → <strong>VirtualQ</strong> tab → enable <strong>Auto-Play &amp; Record on REC</strong> → <strong>Start VirtualQ Listener</strong> (port <strong><code>55556</code></strong>).</li>
+  <li><strong>Camera Auto-REC Sync:</strong> In VirtualQ (<strong>1. Setup &amp; Phone</strong>), click <strong>🔍 Auto-Detect My Camera</strong>, follow your camera's tailored guide (HDMI Red-Dot Tally, Canon CCAPI, Lumix Wi-Fi, Blackmagic REST, or 1-Tap Master Sync), and click <strong>ARM Auto-REC Watcher: ON</strong>. Pressing <strong>REC</strong> on your camera now automatically plays Blender's timeline and keyframes the 3D camera!</li>
 </ul>
 
 <h2 id="part6">PART 6: On-Set Shooting (<code>2. Live Stage</code> — Exact Order Every Take)</h2>

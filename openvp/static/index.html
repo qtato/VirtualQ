@@ -146,7 +146,7 @@
   <div id="toastStack" class="toast-stack"></div>
 
   <aside class="sidebar">
-    <div class="logo"><span>VirtualQ</span><span class="ver" id="app-ver">v1.4.4</span></div>
+    <div class="logo"><span>VirtualQ</span><span class="ver" id="app-ver">v1.5.0</span></div>
     <button class="nav-btn active" onclick="showView('v-setup', this)">1. Setup &amp; Phone</button>
     <button class="nav-btn" onclick="showView('v-stage', this)">2. Live Stage</button>
     <button class="nav-btn" onclick="showView('v-cal', this)">3. Calibrate</button>
@@ -168,7 +168,7 @@
       </div>
       <div class="btn-row">
         <a class="btn primary" href="/docs-guide" target="_blank">📖 Step-by-Step Guide</a>
-        <button class="btn sec" id="upd-btn" onclick="showView('v-guide', null); checkForUpdates();">🔄 Updates (v1.4.4)</button>
+        <button class="btn sec" id="upd-btn" onclick="showView('v-guide', null); checkForUpdates();">🔄 Updates (v1.5.0)</button>
       </div>
     </header>
 
@@ -243,6 +243,40 @@
           <div class="btn-row" style="justify-content:center;">
             <a class="btn primary" href="/api/certs/virtualq.mobileconfig">Download iOS Trust Profile (.mobileconfig)</a>
             <button class="btn sec" onclick="fixFirewall()">Fix Windows Firewall</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card" style="margin-top:14px;">
+        <h3>Camera Auto-Detect &amp; REC Sync (Blender Auto-Play/Record) <span id="trig-badge" class="pill">Watcher: OFF</span></h3>
+        <div class="grid2">
+          <div>
+            <div class="btn-row" style="margin-bottom:10px;">
+              <button class="btn primary" onclick="autoDetectCamera()">🔍 Auto-Detect My Camera</button>
+              <button class="btn sec" onclick="openTriggerCapture()">Open Capture Feed</button>
+              <button class="btn green" id="btn-arm-trig" onclick="toggleArmTrigger()">ARM Auto-REC Watcher: OFF</button>
+            </div>
+            <div class="grid2" style="margin-bottom:8px;">
+              <div class="field"><label>REC Trigger Mode</label>
+                <select id="trig-mode" onchange="onTrigModeChange()">
+                  <option value="hdmi_tally">1. HDMI Red-Dot Tally (Universal)</option>
+                  <option value="canon_ccapi">2. Canon CCAPI (Wi-Fi / USB-C)</option>
+                  <option value="lumix_wifi">3. Panasonic Lumix Wi-Fi</option>
+                  <option value="blackmagic_rest">4. Blackmagic REST (Wi-Fi/LAN)</option>
+                  <option value="manual_sync">5. 1-Tap Master Sync (No Cable)</option>
+                </select>
+              </div>
+              <div class="field" id="trig-ip-wrap" style="display:none;"><label>Camera IP</label><input type="text" id="trig-ip" placeholder="192.168.100.55" onchange="saveTriggerConfig()"></div>
+            </div>
+            <div id="trig-detect-info" class="mono" style="margin-bottom:8px;">Click "Auto-Detect My Camera" to scan USB/HDMI cameras and load your tailored step-by-step guide.</div>
+            <div id="trig-tally-wrap">
+              <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Click directly on your camera's red ● REC dot below to lock the watcher ROI:</div>
+              <img id="trigPreviewImg" src="" onclick="pickTallyRoi(event)" style="width:100%;max-height:200px;object-fit:contain;background:#06080d;border-radius:10px;border:1px solid var(--rim);cursor:crosshair;display:none;">
+            </div>
+          </div>
+          <div>
+            <div style="font-size:12px;font-weight:700;margin-bottom:6px;">Tailored Step-by-Step Guide (All Options + Blender Auto-Play)</div>
+            <div id="trig-guides-list" style="max-height:290px;overflow-y:auto;"></div>
           </div>
         </div>
       </div>
@@ -437,11 +471,13 @@ async function init() {
   document.getElementById('upd-repo').value = ucfg.github_repo || '';
   drawDistortionGrid(state.lens?.distortion?.k1 || 0);
   scanCameras(true);
+  autoDetectCamera(true);
   loadTakes();
   connectWS();
   setupStageDrag();
   requestAnimationFrame(drawViewport);
   setInterval(refreshKeyedOverlay, 100);
+  setInterval(refreshTallyPreview, 350);
 }
 
 function setupStageDrag() {
@@ -498,6 +534,18 @@ function connectWS() {
     const badge = document.getElementById('qrConnBadge');
     badge.textContent = d.companion_connected ? '🟢 iPhone Connected!' : 'Waiting for iPhone scan...';
     badge.className = d.companion_connected ? 'pill on' : 'pill';
+    if (typeof d.recording === 'boolean' && d.recording !== isRec) {
+      isRec = d.recording;
+      document.getElementById('side-rec-btn').textContent = isRec ? '■ STOP TAKE' : '● REC TAKE';
+      document.getElementById('tab-rec-btn').textContent = isRec ? '■ Stop Recording' : '● Start Recording Take';
+      if (!isRec) loadTakes();
+    }
+    if (d.camera_trigger) {
+      const ct = d.camera_trigger;
+      const tb = document.getElementById('trig-badge');
+      tb.textContent = ct.enabled ? (ct.camera_recording ? '🔴 CAMERA REC!' : `🟢 Armed (${ct.mode})`) : 'Watcher: OFF';
+      tb.className = ct.enabled ? 'pill on' : 'pill';
+    }
   };
   ws.onclose = () => setTimeout(connectWS, 1000);
 }
@@ -702,6 +750,71 @@ async function saveRig() { await fetch('/api/rig-offset',{method:'POST',headers:
 async function saveUpdateConfig() { await fetch('/api/update/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({github_repo:document.getElementById('upd-repo').value,github_token:document.getElementById('upd-token').value})}); checkForUpdates(); }
 async function checkForUpdates() { document.getElementById('upd-status').textContent='Checking...'; const r=await fetch('/api/update/check').then(r=>r.json()); latestUpdateInfo=r; document.getElementById('upd-status').textContent=r.message; document.getElementById('upd-install-btn').style.display=(r.update_available&&r.download_url)?'inline-flex':'none'; }
 async function installUpdate() { if(!latestUpdateInfo)return; await fetch('/api/update/install',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({download_url:latestUpdateInfo.download_url,asset_name:latestUpdateInfo.asset_name})}); }
+
+let trigEnabled = false, trigRoi = {x:0.02, y:0.02, w:0.14, h:0.12};
+function onTrigModeChange() {
+  const m = document.getElementById('trig-mode').value;
+  document.getElementById('trig-ip-wrap').style.display = (m==='canon_ccapi'||m==='lumix_wifi'||m==='blackmagic_rest') ? 'block' : 'none';
+  document.getElementById('trig-tally-wrap').style.display = (m==='hdmi_tally') ? 'block' : 'none';
+  saveTriggerConfig();
+}
+async function autoDetectCamera(silent = false) {
+  const d = await fetch('/api/camera-trigger/detect').then(r=>r.json()).catch(()=>null);
+  if (!d) return;
+  document.getElementById('trig-mode').value = d.recommended_mode || 'manual_sync';
+  onTrigModeChange();
+  const usbTxt = (d.usb_devices||[]).map(u=>`${u.vendor}: ${u.name}`).join(', ') || 'None';
+  const capTxt = (d.capture_devices||[]).map(c=>`Cam ${c.index} (${c.width}x${c.height})`).join(', ') || 'None';
+  document.getElementById('trig-detect-info').textContent = `Detected Brand: ${d.primary_brand}\nUSB Devices: ${usbTxt}\nCapture Cards: ${capTxt}\nRecommended: ${d.recommended_mode}`;
+  document.getElementById('trig-guides-list').innerHTML = (d.guides||[]).map((g, idx) => `
+    <details ${idx===0 || g.id===d.recommended_mode ? 'open' : ''}>
+      <summary>${g.title} <span class="pill on" style="margin-left:6px;">${g.badge}</span></summary>
+      <div style="color:var(--muted);margin-bottom:6px;">${g.summary}</div>
+      <ol style="padding-left:18px;line-height:1.5;">${g.steps.map(s=>`<li>${s}</li>`).join('')}</ol>
+    </details>
+  `).join('');
+  if (!silent) showToast(`Detected: ${d.primary_brand} (${d.recommended_mode})`);
+}
+async function openTriggerCapture() {
+  const idx = +(document.getElementById('key-dev-sel').value || 0);
+  const r = await fetch('/api/camera/open', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({device_index:idx})});
+  if (r.ok) { document.getElementById('trigPreviewImg').style.display='block'; showToast(`Capture ${idx} opened`); }
+  else showToast('Could not open capture device ' + idx, 'err');
+}
+function refreshTallyPreview() {
+  if (document.getElementById('trig-mode').value !== 'hdmi_tally') return;
+  const img = document.getElementById('trigPreviewImg');
+  if (img.style.display !== 'none' || trigEnabled) {
+    img.style.display = 'block';
+    img.src = `/api/camera-trigger/tally-preview.jpg?t=${Date.now()}`;
+  }
+}
+function pickTallyRoi(ev) {
+  const r = ev.target.getBoundingClientRect();
+  const nx = Math.max(0, Math.min(0.86, (ev.clientX - r.left) / r.width - 0.07));
+  const ny = Math.max(0, Math.min(0.88, (ev.clientY - r.top) / r.height - 0.06));
+  trigRoi = { x: nx, y: ny, w: 0.14, h: 0.12 };
+  saveTriggerConfig();
+  showToast('Tally ROI locked on red REC dot!');
+}
+async function toggleArmTrigger() {
+  trigEnabled = !trigEnabled;
+  document.getElementById('btn-arm-trig').textContent = `ARM Auto-REC Watcher: ${trigEnabled ? 'ON' : 'OFF'}`;
+  await saveTriggerConfig();
+  showToast(trigEnabled ? 'Auto-REC Watcher ARMED' : 'Auto-REC Watcher OFF');
+}
+async function saveTriggerConfig() {
+  await fetch('/api/camera-trigger/config', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      enabled: trigEnabled,
+      mode: document.getElementById('trig-mode').value,
+      camera_ip: document.getElementById('trig-ip').value.trim(),
+      roi_x: trigRoi.x, roi_y: trigRoi.y, roi_w: trigRoi.w, roi_h: trigRoi.h
+    })
+  });
+}
 init();
 </script>
 </body>

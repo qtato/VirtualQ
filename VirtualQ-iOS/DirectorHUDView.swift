@@ -45,6 +45,12 @@ struct DirectorHUDView: View {
                         Text(tracker.liveXYZText)
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(.ultraThinMaterial, in: Capsule())
+                        if let upd = appState.availableUpdateVersion {
+                            Button("⬆️ v\(upd)") { appState.showUpdateApproval = true }
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(Color.blue.opacity(0.85), in: Capsule())
+                                .foregroundStyle(.white)
+                        }
                     }
                     .font(.caption.bold())
 
@@ -144,6 +150,12 @@ struct DirectorHUDView: View {
                         ), in: 0...200, step: 5)
                     }
                     Section("Connection") {
+                        Text("App Version: v\(appState.currentAppVersion)")
+                            .foregroundStyle(.secondary)
+                        Button("Check for iPhone App Update") { appState.checkForAppUpdate(manual: true) }
+                        if !appState.statusMessage.isEmpty {
+                            Text(appState.statusMessage).font(.caption).foregroundStyle(.secondary)
+                        }
                         Button("📖 Step-by-Step Guide") { showGuide = true }
                         Button("Reset ARKit World") { tracker.resetTracking() }
                         Button("Disconnect / Re-Scan QR", role: .destructive) {
@@ -164,6 +176,48 @@ struct DirectorHUDView: View {
             .sheet(isPresented: $showGuide) {
                 QuickGuideView(pcURL: URL(string: "http://\(appState.pcIP):\(appState.httpPort)/docs-guide"))
             }
+        }
+        .sheet(isPresented: $appState.showUpdateApproval) {
+            NavigationStack {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("VirtualQ v\(appState.availableUpdateVersion ?? "") Available")
+                        .font(.title3.bold())
+                    Text("Current: v\(appState.currentAppVersion)  →  New: v\(appState.availableUpdateVersion ?? "")")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ScrollView {
+                        Text(appState.updateNotes)
+                            .font(.callout)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: 160)
+                    if let srcEnc = appState.altStoreSourceURL.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+                       let sideURL = URL(string: "sidestore://source?url=\(srcEnc)") {
+                        Link("Approve & Update via SideStore (Wi-Fi)", destination: sideURL)
+                            .buttonStyle(.borderedProminent)
+                            .frame(maxWidth: .infinity)
+                    }
+                    if let srcEnc = appState.altStoreSourceURL.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+                       let altURL = URL(string: "altstore://source?url=\(srcEnc)") {
+                        Link("Approve & Update via AltStore", destination: altURL)
+                            .buttonStyle(.bordered)
+                            .frame(maxWidth: .infinity)
+                    }
+                    if let ipaURL = URL(string: appState.updateIpaURL) {
+                        Link("Download .ipa Directly", destination: ipaURL)
+                            .buttonStyle(.bordered)
+                            .frame(maxWidth: .infinity)
+                    }
+                    Spacer()
+                }
+                .padding()
+                .navigationTitle("Approve App Update")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Not Now") { appState.showUpdateApproval = false }
+                    }
+                }
+            }
+            .presentationDetents([.medium])
         }
     }
 }

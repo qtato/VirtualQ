@@ -43,6 +43,15 @@ final class AppState: ObservableObject {
     @Published var lenses: [LensOption] = []
     @Published var selectedLensId: String = ""
     @Published var statusMessage: String = ""
+    @Published var availableUpdateVersion: String? = nil
+    @Published var updateNotes: String = ""
+    @Published var updateIpaURL: String = ""
+    @Published var showUpdateApproval: Bool = false
+    let altStoreSourceURL = "https://raw.githubusercontent.com/qtato/VirtualQ/main/altstore-source.json"
+
+    var currentAppVersion: String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.5.0"
+    }
 
     private var pollTimer: Timer?
 
@@ -52,6 +61,51 @@ final class AppState: ObservableObject {
         isPaired = true
         fetchLenses()
         startPolling()
+        checkForAppUpdate(manual: false)
+    }
+
+    func checkForAppUpdate(manual: Bool = false) {
+        guard let url = URL(string: "https://api.github.com/repos/qtato/VirtualQ/releases/latest") else { return }
+        var req = URLRequest(url: url)
+        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
+            guard let self, let data,
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let tag = json["tag_name"] as? String else { return }
+            let remote = tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
+            guard self.isVersion(remote, newerThan: self.currentAppVersion) else {
+                if manual {
+                    DispatchQueue.main.async { self.statusMessage = "Up to date (v\(self.currentAppVersion))" }
+                }
+                return
+            }
+            let assets = (json["assets"] as? [[String: Any]]) ?? []
+            let ipaAsset = assets.first(where: { (($0["name"] as? String) ?? "").lowercased().hasSuffix(".ipa") })
+            let ipaURL = (ipaAsset?["browser_download_url"] as? String) ?? "https://github.com/qtato/VirtualQ/releases/latest"
+            let notes = (json["body"] as? String) ?? "New VirtualQ iOS update available."
+            DispatchQueue.main.async {
+                self.availableUpdateVersion = remote
+                self.updateNotes = notes
+                self.updateIpaURL = ipaURL
+                let seenKey = "vq_seen_update_\(remote)"
+                if manual || !UserDefaults.standard.bool(forKey: seenKey) {
+                    UserDefaults.standard.set(true, forKey: seenKey)
+                    self.showUpdateApproval = true
+                }
+            }
+        }.resume()
+    }
+
+    private func isVersion(_ a: String, newerThan b: String) -> Bool {
+        let pa = a.split(separator: ".").map { Int($0) ?? 0 }
+        let pb = b.split(separator: ".").map { Int($0) ?? 0 }
+        let count = max(pa.count, pb.count)
+        for i in 0..<count {
+            let va = i < pa.count ? pa[i] : 0
+            let vb = i < pb.count ? pb[i] : 0
+            if va != vb { return va > vb }
+        }
+        return false
     }
 
     func disconnect() {

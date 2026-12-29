@@ -41,6 +41,9 @@ def encode_opentrackio_packet(
     target_hz: int = 60,
     source_id: str = _DEFAULT_SOURCE_UUID,
     include_static: bool = True,
+    recording: bool = False,
+    take_name: str = "",
+    rec_frame: int = 0,
 ) -> bytes:
     """Encode an OpenTrackIO v1.0.0 JSON UDP packet with 16-byte OTrk header."""
     seq_clamped = ((seq_num - 1) % 65535) + 1
@@ -117,6 +120,11 @@ def encode_opentrackio_packet(
                     "overscan": round(lens.distortion.overscan, 4),
                 }
             ],
+        },
+        "tracker": {
+            "recording": bool(recording),
+            "takeName": take_name,
+            "recFrame": int(rec_frame),
         },
     }
 

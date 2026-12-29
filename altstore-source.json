@@ -1,0 +1,25 @@
+{
+  "name": "VirtualQ Official Source",
+  "subtitle": "100% Free Virtual Production Camera Tracking for iPhone",
+  "description": "User-approved wireless updates for VirtualQ iOS (60Hz ARKit + LiDAR).",
+  "website": "https://github.com/qtato/VirtualQ",
+  "apps": [
+    {
+      "name": "VirtualQ",
+      "bundleIdentifier": "com.diqin.virtualq",
+      "developerName": "VirtualQ",
+      "subtitle": "60Hz ARKit + LiDAR Virtual Production Tracker",
+      "localizedDescription": "Real-time 60Hz ARKit + LiDAR 6-DoF camera tracking for Unreal Engine 5.8 and Blender 5.x.",
+      "versions": [
+        {
+          "version": "1.5.0",
+          "date": "2026-12-29",
+          "localizedDescription": "Auto-Detect Camera + Blender 5.x Auto-Play & Record on Camera REC + User-Approved Wi-Fi Updates.",
+          "downloadURL": "https://github.com/qtato/VirtualQ/releases/download/v1.5.0/VirtualQ.ipa",
+          "size": 135164,
+          "minOSVersion": "17.0"
+        }
+      ]
+    }
+  ]
+}

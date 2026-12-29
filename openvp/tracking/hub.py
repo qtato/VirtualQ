@@ -78,6 +78,10 @@ class TrackingHub:
         self.on_step_callback = None
         self.companion_connected_count: int = 0
         self.last_companion_seen_s: float = 0.0
+        self.is_recording: bool = False
+        self.active_take_name: str = ""
+        self.recorded_frame_idx: int = 0
+        self.trigger_status: dict[str, Any] = {}
 
     def ingest_pose(self, pose: Pose6DoF) -> None:
         self.latest_raw_pose = pose
@@ -238,7 +242,14 @@ class TrackingHub:
         # Broadcast OpenTrackIO to UE 5.8
         if self.output_config.opentrackio_enabled:
             otio_pkt = encode_opentrackio_packet(
-                pose, self.camera, self.lens, self._seq_num, self.output_config.target_hz
+                pose,
+                self.camera,
+                self.lens,
+                self._seq_num,
+                self.output_config.target_hz,
+                recording=self.is_recording,
+                take_name=self.active_take_name,
+                rec_frame=self.recorded_frame_idx,
             )
             self._udp_sock.sendto(
                 otio_pkt, (self.output_config.opentrackio_host, self.output_config.opentrackio_port)
@@ -247,7 +258,14 @@ class TrackingHub:
         # Broadcast OpenTrackIO to Blender Add-on
         if self.output_config.blender_enabled:
             bl_pkt = encode_opentrackio_packet(
-                pose, self.camera, self.lens, self._seq_num, self.output_config.target_hz
+                pose,
+                self.camera,
+                self.lens,
+                self._seq_num,
+                self.output_config.target_hz,
+                recording=self.is_recording,
+                take_name=self.active_take_name,
+                rec_frame=self.recorded_frame_idx,
             )
             self._udp_sock.sendto(
                 bl_pkt, (self.output_config.blender_host, self.output_config.blender_port)
@@ -346,4 +364,8 @@ class TrackingHub:
             "rig_offset": self.rig_offset.model_dump(),
             "sync_config": self.sync_config.model_dump(),
             "output_config": self.output_config.model_dump(),
+            "recording": self.is_recording,
+            "active_take_name": self.active_take_name,
+            "recorded_frames": self.recorded_frame_idx,
+            "camera_trigger": self.trigger_status,
         }
