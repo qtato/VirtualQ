@@ -6,7 +6,7 @@ struct QuickGuideView: View {
 
     private let steps: [(String, String)] = [
         ("0. Gear on the Table", "Windows PC with VirtualQ, Mirrorless Camera + Lens, iPhone 17 Pro, Metal Cold-Shoe Mount, HDMI + USB 3.0 Capture Card, and printed ChArUco Board (100% scale)."),
-        ("1. PC Setup", "Run VirtualQ-Setup-v1.3.2.exe. If Windows Firewall blocks connection, click 'Fix Windows Firewall' in '1. Setup & Phone'."),
+        ("1. PC Setup", "Run VirtualQ-Setup-v1.4.0.exe. If Windows Firewall blocks connection, click 'Fix Windows Firewall' in '1. Setup & Phone'."),
         ("2. Mount Rig", "Clamp iPhone 17 Pro tightly on the mirrorless hot-shoe. Turn HDMI Info Display OFF on camera. Plug HDMI -> USB Capture Card -> PC USB 3.0. Best: USB-C Ethernet on iPhone (or 5GHz Wi-Fi)."),
         ("3. Setup & Pair iPhone", "In '1. Setup & Phone': tap Sensor Format & Focal Length (Auto-Match iPhone Camera stays ON). Scan HTTP 8865 QR -> tap '1. Trust Profile' (.mobileconfig) -> install & trust in Settings -> tap '2. Switch to HTTPS' (or scan directly with VirtualQ-iOS)."),
         ("4. Calibrate", "In '3. Calibrate': Scan Cameras -> 1. Open Camera -> 2. Auto-Capture: ON -> tilt ChArUco board for 10 frames -> 3. Solve Distortion. Upload 1 mirrorless + 1 iPhone ChArUco photo for 6-DoF Rig Offset."),

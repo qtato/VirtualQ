@@ -16,6 +16,13 @@ struct QRScannerView: View {
             .ignoresSafeArea()
 
             VStack {
+                if !appState.pcIP.isEmpty {
+                    Button("Reconnect to \(appState.pcIP)") {
+                        appState.connect(ip: appState.pcIP, port: appState.httpPort)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.green)
+                }
                 HStack {
                     Spacer()
                     Button("📖 Guide") { showGuide = true }
@@ -35,6 +42,13 @@ struct QRScannerView: View {
                     .stroke(.green, lineWidth: 3)
                     .frame(width: 240, height: 240)
                 Spacer()
+                if !appState.pcIP.isEmpty {
+                    Button("Reconnect to \(appState.pcIP)") {
+                        appState.connect(ip: appState.pcIP, port: appState.httpPort)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.green)
+                }
                 HStack {
                     TextField("Or enter PC IP", text: $manualIP)
                         .textFieldStyle(.roundedBorder)
@@ -67,6 +81,7 @@ struct QRCameraPreview: UIViewControllerRepresentable {
     final class ScannerVC: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
         var onCode: ((String) -> Void)?
         private let session = AVCaptureSession()
+        private var previewLayer: AVCaptureVideoPreviewLayer?
 
         override func viewDidLoad() {
             super.viewDidLoad()
@@ -84,7 +99,13 @@ struct QRCameraPreview: UIViewControllerRepresentable {
             layer.frame = view.bounds
             layer.videoGravity = .resizeAspectFill
             view.layer.addSublayer(layer)
+            self.previewLayer = layer
             DispatchQueue.global(qos: .userInitiated).async { self.session.startRunning() }
+        }
+
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            previewLayer?.frame = view.bounds
         }
 
         func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput metadataObjects: [AVMetadataObject], from connection: AVCaptureConnection) {

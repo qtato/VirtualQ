@@ -172,6 +172,7 @@
       <div class="dock-modes">
         <button class="m-btn active" id="m-hud" onclick="setMode('hud')">3D HUD</button>
         <button class="m-btn" id="m-cam" onclick="setMode('cam')">CAM</button>
+        <button class="m-btn" id="m-vis" onclick="toggleVision6DoF()">6-DoF VISION</button>
         <button class="m-btn" id="m-pc" onclick="setMode('pc')">PC LIVE</button>
         <button class="m-btn" onclick="openSheet()">⚙️ Controls</button>
       </div>
@@ -249,6 +250,9 @@
 let isRec = false, gyroOn = false, latestPose = {pan:0, tilt:0, roll:0}, localPose = {pan:0, tilt:0, roll:0};
 let httpsPort = 8866, wsComp = null, panZero = null, autoCalOn = false, autoZoomEnabled = true;
 let activeStream = null, activeCamMode = 'hud', lastVm = null, currentCamPreset = '';
+let visionOn = false, visionLocked = false, visionInFlight = false, visionTimer = null;
+const visionCanvas = document.createElement('canvas');
+visionCanvas.width = 480; visionCanvas.height = 270;
 
 if (location.protocol !== 'https:') {
   document.getElementById('httpBanner').style.display = 'block';
@@ -274,7 +278,47 @@ function jumpHttps() { location.href = `https://${location.hostname}:${httpsPort
 function connectCompanionWS() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   wsComp = new WebSocket(`${proto}://${location.host}/ws/companion`);
-  wsComp.onclose = () => { wsComp = null; setTimeout(connectCompanionWS, 1200); };
+  wsComp.onmessage = (ev) => {
+    try {
+      const m = JSON.parse(ev.data);
+      if (m.cmd === 'vision_ack') {
+        visionInFlight = false;
+        visionLocked = !!m.locked;
+        const pill = document.getElementById('connPill');
+        if (visionOn) {
+          pill.textContent = visionLocked ? `🟢 6-DoF LOCK · ${m.x} ${m.y} ${m.z}` : '🔍 Point at AprilTag';
+          pill.className = visionLocked ? 'pill ok' : 'pill warn';
+        }
+      }
+    } catch (_) {}
+  };
+  wsComp.onclose = () => { wsComp = null; visionInFlight = false; setTimeout(connectCompanionWS, 1200); };
+}
+
+async function toggleVision6DoF() {
+  visionOn = !visionOn;
+  const btn = document.getElementById('m-vis');
+  if (visionOn) {
+    btn.classList.add('active');
+    if (activeCamMode !== 'cam') await setMode('cam');
+    visionTimer = setInterval(() => {
+      if (!visionOn || visionInFlight || !wsComp || wsComp.readyState !== WebSocket.OPEN) return;
+      const vid = document.getElementById('phoneCam');
+      if (!vid || vid.readyState < 2) return;
+      const ctx = visionCanvas.getContext('2d');
+      ctx.drawImage(vid, 0, 0, visionCanvas.width, visionCanvas.height);
+      const jpeg_b64 = visionCanvas.toDataURL('image/jpeg', 0.65);
+      visionInFlight = true;
+      wsComp.send(JSON.stringify({ cmd: 'vision_frame', jpeg_b64 }));
+    }, 55);
+    showToast('6-DoF AprilTag Vision ON');
+  } else {
+    btn.classList.remove('active');
+    visionLocked = false;
+    visionInFlight = false;
+    if (visionTimer) { clearInterval(visionTimer); visionTimer = null; }
+    showToast('6-DoF Vision OFF');
+  }
 }
 
 async function setMode(m) {
@@ -414,6 +458,7 @@ function onOrientation(ev) {
   if (panZero === null) panZero = raw.pan;
   let pan = ((raw.pan - panZero + 180) % 360 + 360) % 360 - 180;
   localPose = { pan, tilt: raw.tilt, roll: raw.roll };
+  if (visionLocked) return;
   const pose = { x: 0, y: -2.0, z: 1.5, pan, tilt: raw.tilt, roll: raw.roll, source: 'iphone_pwa' };
   if (wsComp && wsComp.readyState === WebSocket.OPEN && wsComp.bufferedAmount < 4096) {
     wsComp.send(JSON.stringify({ cmd: 'pose', pose }));

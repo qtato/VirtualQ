@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 
 from openvp.models import Pose6DoF
+from openvp.tracking.filters import _mat_to_zxy_deg
 
 
 class OpticalAprilTagTracker:
@@ -67,15 +68,9 @@ class OpticalAprilTagTracker:
                 y_m = float(t_cam_world[2])
                 z_m = float(-t_cam_world[1])
 
-                sy = math.sqrt(float(R_cam_world[0, 0]) ** 2 + float(R_cam_world[1, 0]) ** 2)
-                if sy > 1e-6:
-                    tilt = math.degrees(math.atan2(float(R_cam_world[2, 1]), float(R_cam_world[2, 2])))
-                    roll = math.degrees(math.atan2(-float(R_cam_world[2, 0]), sy))
-                    pan = math.degrees(math.atan2(float(R_cam_world[1, 0]), float(R_cam_world[0, 0])))
-                else:
-                    tilt = math.degrees(math.atan2(-float(R_cam_world[1, 2]), float(R_cam_world[1, 1])))
-                    roll = math.degrees(math.atan2(-float(R_cam_world[2, 0]), sy))
-                    pan = 0.0
+                S = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]], dtype=np.float64)
+                R_ot = S @ R_cam_world @ S.T
+                pan, tilt, roll = _mat_to_zxy_deg(R_ot)
 
                 pose = Pose6DoF(
                     x=x_m,

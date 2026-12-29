@@ -432,7 +432,7 @@ def test_highres_charuco_and_pwa_endpoints():
 
     with TestClient(app) as client:
         h = client.get("/api/health").json()
-        assert h["version"] == "1.3.2"
+        assert h["version"] == "1.4.0"
         assert h["app"] == "VirtualQ"
         am = client.post("/api/phone-auto-match", json={"enabled": True})
         assert am.status_code == 200 and am.json()["auto_match_phone"] is True
@@ -450,6 +450,11 @@ def test_highres_charuco_and_pwa_endpoints():
             ws.send_json({"cmd": "pose", "pose": {"x": 0.1, "y": -2.0, "z": 1.5, "pan": 15.0, "tilt": -2.0, "roll": 0.0, "source": "iphone_pwa"}})
             ws.send_json({"cmd": "ping"})
             assert ws.receive_json()["ok"] is True
+            import base64
+            tag_png = generate_apriltag_sheet_png([0], tag_px=240)
+            ws.send_json({"cmd": "vision_frame", "jpeg_b64": base64.b64encode(tag_png).decode("ascii")})
+            ack = ws.receive_json()
+            assert ack["cmd"] == "vision_ack" and ack["locked"] is True
         assert client.get("/manifest.json").json()["name"] == "VirtualQ"
         assert client.get("/apple-touch-icon.png").content[:4] == b"\x89PNG"
         assert client.get("/api/qr/companion.png?https=1").content[:4] == b"\x89PNG"

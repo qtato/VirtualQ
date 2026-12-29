@@ -8,8 +8,10 @@ final class ARTrackingEngine: NSObject, ObservableObject, ARSessionDelegate {
     private var connOTIO: NWConnection?
     private var connFreeD: NWConnection?
     @Published var isStreaming = false
+    @Published var sendFreeD = false
     @Published var trackingQuality = "Ready"
     @Published var livePoseText = "0° / 0°"
+    @Published var liveXYZText = "X 0.00  Y 0.00  Z 0.00"
     @Published var measuredHz: Int = 0
 
     private var frameCount = 0
@@ -17,6 +19,14 @@ final class ARTrackingEngine: NSObject, ObservableObject, ARSessionDelegate {
     private var currentConfig: ARWorldTrackingConfiguration {
         let cfg = ARWorldTrackingConfiguration()
         cfg.worldAlignment = .gravity
+        cfg.planeDetection = [.horizontal, .vertical]
+        cfg.isAutoFocusEnabled = false
+        if let best60 = ARWorldTrackingConfiguration.supportedVideoFormats.first(where: { $0.framesPerSecond == 60 }) {
+            cfg.videoFormat = best60
+        }
+        if ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh) {
+            cfg.sceneReconstruction = .mesh
+        }
         if ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) {
             cfg.frameSemantics.insert(.sceneDepth)
         }
@@ -27,8 +37,10 @@ final class ARTrackingEngine: NSObject, ObservableObject, ARSessionDelegate {
         connOTIO = NWConnection(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port)!, using: .udp)
         connOTIO?.start(queue: .global(qos: .userInteractive))
 
-        connFreeD = NWConnection(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: freedPort)!, using: .udp)
-        connFreeD?.start(queue: .global(qos: .userInteractive))
+        if sendFreeD {
+            connFreeD = NWConnection(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: freedPort)!, using: .udp)
+            connFreeD?.start(queue: .global(qos: .userInteractive))
+        }
 
         session.delegate = self
         session.run(currentConfig)
@@ -96,8 +108,10 @@ final class ARTrackingEngine: NSObject, ObservableObject, ARSessionDelegate {
             connOTIO?.send(content: data, completion: .idempotent)
         }
 
-        let freed = encodeFreeD(x: x, y: y, z: z, pan: pan, tilt: tilt, roll: roll)
-        connFreeD?.send(content: freed, completion: .idempotent)
+        if sendFreeD {
+            let freed = encodeFreeD(x: x, y: y, z: z, pan: pan, tilt: tilt, roll: roll)
+            connFreeD?.send(content: freed, completion: .idempotent)
+        }
 
         frameCount += 1
         let now = Date()
@@ -109,6 +123,7 @@ final class ARTrackingEngine: NSObject, ObservableObject, ARSessionDelegate {
             DispatchQueue.main.async {
                 self.measuredHz = hz
                 self.livePoseText = String(format: "%.0f° / %.0f°", pan, tilt)
+                self.liveXYZText = String(format: "X %.2f  Y %.2f  Z %.2f", x, y, z)
             }
         }
     }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import io
 import json
 import os
@@ -731,6 +732,25 @@ async def ws_companion(ws: WebSocket) -> None:
                 hub.active_source = src
                 hub.simulator_enabled = False
                 hub.ingest_pose(Pose6DoF(**p_clean, source=src))
+            elif cmd == "vision_frame":
+                b64 = msg.get("jpeg_b64", "")
+                if "," in b64:
+                    b64 = b64.split(",", 1)[1]
+                raw = base64.b64decode(b64)
+                arr = np.frombuffer(raw, dtype=np.uint8)
+                frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+                pose = await asyncio.to_thread(optical_tracker.process_frame, frame) if frame is not None else None
+                if pose is not None:
+                    hub.active_source = "iphone_vision_6dof"
+                    hub.simulator_enabled = False
+                    pose.source = "iphone_vision_6dof"
+                    hub.ingest_pose(pose)
+                    await ws.send_text(json.dumps({
+                        "ok": True, "cmd": "vision_ack", "locked": True,
+                        "x": round(pose.x, 3), "y": round(pose.y, 3), "z": round(pose.z, 3),
+                    }))
+                else:
+                    await ws.send_text(json.dumps({"ok": True, "cmd": "vision_ack", "locked": False}))
     except WebSocketDisconnect:
         pass
     finally:

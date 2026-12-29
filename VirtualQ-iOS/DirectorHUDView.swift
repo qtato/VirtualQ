@@ -1,5 +1,6 @@
 import SwiftUI
 import ARKit
+import SceneKit
 
 struct DirectorHUDView: View {
     @EnvironmentObject var appState: AppState
@@ -7,10 +8,13 @@ struct DirectorHUDView: View {
     @State private var showSlate = false
     @State private var showControls = false
     @State private var showGuide = false
+    @State private var autoMatchFill = true
 
     var body: some View {
         ZStack {
             ARCameraView(session: tracker.session)
+                .scaleEffect(autoMatchFill ? max(1.0, min(3.0, appState.phoneZoomFactor)) : 1.0)
+                .clipped()
                 .ignoresSafeArea()
 
             // Calibrated Mirrorless Frame-Lines
@@ -36,6 +40,9 @@ struct DirectorHUDView: View {
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(.ultraThinMaterial, in: Capsule())
                         Text("\(tracker.measuredHz)Hz \(tracker.livePoseText)")
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(.ultraThinMaterial, in: Capsule())
+                        Text(tracker.liveXYZText)
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(.ultraThinMaterial, in: Capsule())
                     }
@@ -85,12 +92,19 @@ struct DirectorHUDView: View {
                     .overlay(Text("CLAP!").font(.largeTitle.bold()).foregroundStyle(.black))
             }
         }
-        .onAppear { tracker.start(host: appState.pcIP) }
-        .onDisappear { tracker.stop() }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            tracker.start(host: appState.pcIP)
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            tracker.stop()
+        }
         .sheet(isPresented: $showControls) {
             NavigationStack {
                 Form {
                     Section("Mirrorless Lens") {
+                        Toggle("Auto-Match Fill", isOn: $autoMatchFill)
                         if !appState.lenses.isEmpty {
                             Picker("Active Lens", selection: Binding(
                                 get: { appState.selectedLensId },
